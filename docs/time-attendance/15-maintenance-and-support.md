@@ -118,6 +118,8 @@ Action:
 - Ask user to retry from office network.
 - HR correction if legitimate clock-out was missed.
 
+For IP mismatches, lookup failures and WAN changes, see [Time & Attendance network verification](../modules/time-attendance.md).
+
 ### 7.3 User Was Marked Late
 
 Policy:

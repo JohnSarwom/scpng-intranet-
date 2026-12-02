@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useMsal } from '@azure/msal-react';
 import PageLayout from '@/components/layout/PageLayout';
 import { Badge } from '@/components/ui/badge';
@@ -15,6 +15,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { useRoleBasedAuth } from '@/hooks/useRoleBasedAuth';
 import { getGraphClient } from '@/services/graphService';
+import { getApprovedOfficeIps, verifyOfficeNetwork, type OfficeNetworkResult } from '@/services/attendanceNetwork';
 import {
   AttendanceExceptionReason,
   AttendanceRecord,
@@ -49,7 +50,17 @@ const attendanceReportDivisions = [
   'Secretariat Unit',
 ];
 
-const OFFICE_PUBLIC_IP = '124.240.199.154';
+const approvedOfficeIps = getApprovedOfficeIps(import.meta.env.VITE_ATTENDANCE_OFFICE_PUBLIC_IPS);
+type OfficeNetworkCheck = OfficeNetworkResult | { status: 'checking' };
+
+const networkStatusLabels: Record<OfficeNetworkCheck['status'], string> = {
+  checking: 'Checking office network',
+  verified: 'Office network verified',
+  unapproved: 'Office IP address did not match',
+  unavailable: 'Unable to verify office network',
+  misconfigured: 'Office network configuration error',
+};
+
 const TIME_ZONE = 'Pacific/Port_Moresby';
 const WORKDAY_START_MINUTES = 8 * 60 + 30;
 const WORKDAY_END_MINUTES = 16 * 60;
@@ -88,10 +99,8 @@ const TimeAttendance = () => {
   const { toast } = useToast();
   const { instance, accounts } = useMsal();
   const { user: roleUser, isAdmin, hasPermission } = useRoleBasedAuth();
-  const [networkChecking, setNetworkChecking] = useState(true);
-  const [networkAllowed, setNetworkAllowed] = useState(false);
-  const [detectedIp, setDetectedIp] = useState<string | null>(null);
-  const [networkError, setNetworkError] = useState<string | null>(null);
+  const [networkCheck, setNetworkCheck] = useState<OfficeNetworkCheck>({ status: 'checking' });
+  const networkRequest = useRef<AbortController | null>(null);
   const [todayRecord, setTodayRecord] = useState<AttendanceRecord | null>(null);
   const [historyRecords, setHistoryRecords] = useState<AttendanceRecord[]>([]);
   const [teamRecords, setTeamRecords] = useState<AttendanceRecord[]>([]);
@@ -143,34 +152,28 @@ const TimeAttendance = () => {
     year: 'numeric',
   }).format(new Date());
 
-  const checkOfficeNetwork = async () => {
-    setNetworkChecking(true);
-    setNetworkError(null);
+  const checkOfficeNetwork = useCallback(async () => {
+    networkRequest.current?.abort();
+    const request = new AbortController();
+    networkRequest.current = request;
+    setNetworkCheck({ status: 'checking' });
 
-    try {
-      const response = await fetch('https://api.ipify.org?format=json', {
-        cache: 'no-store',
-      });
-
-      if (!response.ok) {
-        throw new Error('Unable to verify office network.');
-      }
-
-      const data = await response.json();
-      const ip = data?.ip || null;
-      setDetectedIp(ip);
-      setNetworkAllowed(ip === OFFICE_PUBLIC_IP);
-    } catch (error: unknown) {
-      setNetworkAllowed(false);
-      setNetworkError(getErrorMessage(error, 'Unable to verify office network.'));
-    } finally {
-      setNetworkChecking(false);
+    const result = await verifyOfficeNetwork(approvedOfficeIps, request);
+    if (networkRequest.current === request) {
+      networkRequest.current = null;
+      setNetworkCheck(result);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    checkOfficeNetwork();
-  }, []);
+    void checkOfficeNetwork();
+    window.addEventListener('online', checkOfficeNetwork);
+    return () => {
+      window.removeEventListener('online', checkOfficeNetwork);
+      networkRequest.current?.abort();
+      networkRequest.current = null;
+    };
+  }, [checkOfficeNetwork]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 1000);
@@ -195,9 +198,9 @@ const TimeAttendance = () => {
     unit: roleUser?.unit_name || '',
   });
 
-  const getNetworkContext = () => ({
-    detectedPublicIp: detectedIp,
-    expectedOfficeIp: OFFICE_PUBLIC_IP,
+  const getNetworkContext = (approvedIp: string) => ({
+    detectedPublicIp: approvedIp,
+    expectedOfficeIp: approvedIp,
     internalNetworkRange: '192.168.7.0/24',
     userAgent: navigator.userAgent,
   });
@@ -359,6 +362,9 @@ const TimeAttendance = () => {
 
   const clockedInAt = todayRecord?.clockInTime || null;
   const clockedOutAt = todayRecord?.clockOutTime || null;
+  const networkChecking = networkCheck.status === 'checking';
+  const networkAllowed = networkCheck.status === 'verified';
+  const networkStatusLabel = networkStatusLabels[networkCheck.status];
   const canClockIn = networkAllowed && !clockedInAt && !attendanceSaving && !attendanceLoading;
   const canClockOut = networkAllowed && !!clockedInAt && !clockedOutAt && !attendanceSaving && !attendanceLoading;
 
@@ -385,7 +391,7 @@ const TimeAttendance = () => {
   };
 
   const handleClockIn = async (lateReasonSubmission?: { reasonCategory: string; reasonDetails: string }) => {
-    if (!networkAllowed) return false;
+    if (networkCheck.status !== 'verified') return false;
     if (!employeeEmail) {
       toast({
         title: 'Profile not ready',
@@ -400,7 +406,7 @@ const TimeAttendance = () => {
 
     try {
       const service = await getAttendanceService();
-      const record = await service.clockIn(getEmployeeContext(), getNetworkContext());
+      const record = await service.clockIn(getEmployeeContext(), getNetworkContext(networkCheck.detectedIp));
       setTodayRecord(record);
 
       if (record.isLate && lateReasonSubmission) {
@@ -490,14 +496,14 @@ const TimeAttendance = () => {
   };
 
   const handleClockOut = async () => {
-    if (!networkAllowed || !clockedInAt) return false;
+    if (networkCheck.status !== 'verified' || !clockedInAt) return false;
 
     setAttendanceSaving(true);
     setAttendanceError(null);
 
     try {
       const service = await getAttendanceService();
-      const record = await service.clockOut(getEmployeeContext(), getNetworkContext());
+      const record = await service.clockOut(getEmployeeContext(), getNetworkContext(networkCheck.detectedIp));
       setTodayRecord(record);
       await loadMyHistory();
       toast({
@@ -674,7 +680,7 @@ const TimeAttendance = () => {
                   }
                 >
                   <ShieldCheck className="h-3.5 w-3.5" />
-                  {networkChecking ? 'Checking office network' : networkAllowed ? 'Office network verified' : 'Office network required'}
+                  {networkStatusLabel}
                 </Badge>
                 <Badge variant="secondary" className="gap-1.5">
                   <Clock className="h-3.5 w-3.5" />
@@ -750,7 +756,7 @@ const TimeAttendance = () => {
                           ? `Recorded at ${formatTime(clockedInAt)}`
                           : networkAllowed
                             ? 'Ready to save to SharePoint'
-                            : 'Waiting for office network'}
+                            : networkStatusLabel}
                     </span>
                   </span>
                 </Button>
@@ -769,7 +775,7 @@ const TimeAttendance = () => {
                         : clockedOutAt
                           ? `Recorded at ${formatTime(clockedOutAt)}`
                           : clockedInAt
-                            ? 'Overtime after 4:00 PM'
+                            ? (networkAllowed ? 'Overtime after 4:00 PM' : networkStatusLabel)
                             : 'Available after clock-in'}
                     </span>
                   </span>
@@ -782,10 +788,10 @@ const TimeAttendance = () => {
                   <div className="text-xs text-muted-foreground">
                     <p className="font-medium text-gray-900 dark:text-white">Network rule</p>
                     <p className="mt-1">Attendance actions are enabled only on the approved office network.</p>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      <span>Expected IP: {OFFICE_PUBLIC_IP}</span>
-                      <span>Detected IP: {detectedIp || 'Checking...'}</span>
-                      {networkError && <span className="text-destructive">{networkError}</span>}
+                    <div className="mt-2 flex flex-wrap gap-2" role="status">
+                      <span>Approved IPs: {approvedOfficeIps?.join(', ') || 'Configuration error'}</span>
+                      <span>Detected IP: {'detectedIp' in networkCheck ? networkCheck.detectedIp : networkChecking ? 'Checking...' : 'Unavailable'}</span>
+                      {'message' in networkCheck && <span className="text-destructive">{networkCheck.message}</span>}
                     </div>
                     <Button
                       type="button"
@@ -1206,7 +1212,7 @@ const TimeAttendance = () => {
               <Button
                 type="button"
                 onClick={handleLateClockInConfirm}
-                disabled={!lateReasonValue || attendanceSaving}
+                disabled={!lateReasonValue || attendanceSaving || !networkAllowed}
               >
                 {attendanceSaving ? 'Saving...' : 'Confirm Clock In'}
               </Button>
@@ -1244,7 +1250,7 @@ const TimeAttendance = () => {
                     setEarlyClockOutDialogOpen(false);
                   }
                 }}
-                disabled={attendanceSaving}
+                disabled={attendanceSaving || !networkAllowed}
               >
                 {attendanceSaving ? 'Saving...' : 'Yes, Clock Out Early'}
               </Button>
