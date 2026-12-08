@@ -2,7 +2,7 @@
 
 | Date | Change | Status |
 |---|---|---|
-| 2026-12-09 | [AI gateway, Phase 1: server function at /api/ai](2026-12-09-ai-gateway-phase1.md) | In progress on `feat/ai-gateway-phase1`; not used by the intranet yet |
+| 2026-12-09 | [AI gateway, Phase 1: server function at /api/ai](2026-12-09-ai-gateway-phase1.md) | In review (PR #37); not used by the intranet yet |
 | 2026-12-08 | [Improve with AI: settings move from Supabase to SharePoint](2026-12-08-ai-settings-to-sharepoint.md) | Live on production; open: staff read access to `InternalAppSettings` |
 | 2026-12-08 | [Forms: remove the Paper Form tab](2026-12-08-remove-paper-forms.md) | Live on production |
 | 2026-12-08 | [IT request form: make submissions work and track them](2026-12-08-it-request-form-production-fix.md) | Live on production; list created; IT email address still to be set |

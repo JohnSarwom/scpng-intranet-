@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Date** | 2026-12-09 |
-| **Status** | In progress (built and tested on branch, not merged; not used by the intranet yet) |
+| **Status** | In review (PR #37); not used by the intranet yet |
 | **Programme step** | [AI server gateway plan](../architecture/2026-12-09-ai-server-gateway-plan.md), Phase 1 |
-| **Branch / PR / commits** | `feat/ai-gateway-phase1` (from `main` at 3c495a0), not yet committed |
+| **Branch / PR / commits** | `feat/ai-gateway-phase1` (from `main` at 3c495a0), PR #37, commit 48d2dbb |
 | **Decisions used** | Owner, 2026-12-09: proceed with the plan's recommendations: D1 dedicated `AI.Access` sign-in scope, D2 Vercel function in this repository, D3 size caps and logging first, D4 Groq only if PR #23 merges, D5 build to PR #23's contract. |
 
 ## Why
@@ -67,3 +67,4 @@ Revert the commit on `feat/ai-gateway-phase1`, or its merge commit. Nothing call
 ## History
 
 - 2026-12-09: Phase 1 built and record written on branch `feat/ai-gateway-phase1`.
+- 2026-12-09: pushed; PR #37 opened.
