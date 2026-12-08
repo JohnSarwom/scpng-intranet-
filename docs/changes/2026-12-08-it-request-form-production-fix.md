@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Date** | 2026-12-08 |
-| **Status** | In progress (code ready on branch, not merged; SharePoint list not yet created) |
+| **Status** | Live on production (2026-12-08). Email to the IT Unit waits for its address. |
 | **Programme step** | None |
-| **Branch / PR / commits** | `fix/it-request-form` (from `main` at 7a7fead), not yet committed |
+| **Branch / PR / commits** | `fix/it-request-form`, PR #31, merge commit 3bf8638; record update on `docs/it-request-record-live` |
 | **Decisions used** | Owner, 2026-12-08: new requests are emailed to a shared IT mailbox; the address is a build setting, supplied later. |
 
 ## Why
@@ -58,11 +58,14 @@ Other defects found on the way:
 
 ## Data and SharePoint changes
 
-Needed on production, by a site owner, **after the owner confirms**. Not done yet:
+Done on production on 2026-12-08 by an IT officer account that owns the site, after the owner approved:
 
-1. Create `IT_Request_Access_List` with the columns above (TestGround > Setup IT Request Access List, or `ensureItRequestList`).
-2. Give all staff Contribute on that list only, with item-level security (each person reads and edits only their own rows), as in [SharePoint staff write permissions](../guides/sharepoint-staff-write-permissions.md). Without this, read-only staff get "isn't allowed to send IT requests".
-3. Submit one clearly labelled test request through the live page, check it in the list and under My Applications, then delete it.
+1. **Created `IT_Request_Access_List`** with the 18 columns above by running `ensureItRequestList` from the intranet code (the account's app role does not open TestGround). A second run added nothing, so the setup is repeatable. RequesterEmail is indexed. Address: `/sites/scpngintranet/Lists/IT_Request_Access_List`.
+2. **Set its own permissions**, as in [SharePoint staff write permissions](../guides/sharepoint-staff-write-permissions.md):
+   - Stopped inheriting (the site's permissions were copied, so nobody lost access).
+   - Gave *Everyone except external users* (site user 8, checked first) **Contribute**.
+   - Set item-level security: ReadSecurity 2 and WriteSecurity 2, so each person reads and edits only their own requests. Owners and Members still see every row.
+3. **Test request:** one request marked "TEST ONLY" was sent through www.scpngintranet.com, checked, then moved to the site recycle bin. The list is empty.
 
 ## How it was checked
 
@@ -73,13 +76,22 @@ Needed on production, by a site owner, **after the owner confirms**. Not done ye
   - Production code first: confirmed the blank Paper Form, the 50% bar on a complete form, and no Supabase session. Pressing Submit against production was blocked by the session's safety rules, so the "contact information" failure was confirmed by reading the code and the missing session, not by seeing the message.
   - Fixed code: Access and Equipment paths show the right sections and reach 100%; dates appear only for Equipment; Paper Form shows requester and answers; My Applications shows "not set up yet" (correct, since the list does not exist).
   - **AI:** Improve with AI on the Details box worked on this branch, on `main`, and on the fixed build: Fix grammar, Polish wording and Expand into a description each returned three rewrites (1.5-7 s, Google Gemini); applying one replaced the text.
-- **Not checked:** an actual save (needs the list); a read-only staff account; the live site www.scpngintranet.com itself.
+- **Production, 2026-12-08, after the deploy of PR #31:**
+  - The live form showed version 1.1. A test Access request (Low, Other) saved as **#1**, with the message "IT request #1 sent to the IT Unit".
+  - My Applications then listed #1 as Submitted.
+  - The SharePoint row had readable labels, no equipment fields, status Submitted, and the requester's email, job title, unit and division from the sign-in.
+  - The row was then moved to the recycle bin.
+- **Permissions:** effective-permission checks for two staff who are read-only on the site: before, they could not add items anywhere on the site; on this list they can now view, add and edit (their own items).
+- **Not checked:**
+  - A submit made by a read-only staff member themselves. Their permissions were checked, but nobody in that group has sent a request yet.
+  - The email to the IT Unit, because its address is not set.
+  - The Feedback button covers Submit on narrow screens (about 450 px wide, such as phones). This is not new; it is listed under follow-ups.
 
 ## Follow-ups and open items
 
-- Create the list and set its permissions (above), then do the test submission.
 - **IT Unit email address.** The owner chose a shared IT mailbox and will supply the address later. Add it as `VITE_IT_REQUEST_NOTIFY_EMAIL` in the Vercel project's environment variables and redeploy; until then nobody is emailed about new requests.
 - The requester is not emailed when the IT Unit changes the status (they see it under My Applications).
+- On narrow screens (phones), the site-wide floating **Feedback** button sits over the form's **Submit** button, so the click goes to Feedback. This is not caused by this change and affects every form; fix separately.
 
 ## How to undo it
 
@@ -88,3 +100,6 @@ Revert the commit(s) on `fix/it-request-form` (or the merge commit). The new lis
 ## History
 
 - 2026-12-08: review, fixes and record written on branch `fix/it-request-form`.
+- 2026-12-08: owner chose a shared IT mailbox for new-request emails (address to follow); email step added.
+- 2026-12-08: PR #31 merged to `main` (3bf8638); Vercel production deploy succeeded.
+- 2026-12-08: `IT_Request_Access_List` created on production, its permissions set, and one test request sent, checked and recycled. Status: live.

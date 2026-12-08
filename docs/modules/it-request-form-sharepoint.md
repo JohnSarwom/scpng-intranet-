@@ -40,6 +40,8 @@ The SharePoint item ID is the reference number staff see (`#12`).
 
 ### Setting the list up (admin)
 
+Done on production on 2026-12-08: the list exists with its own permissions as below. The steps are kept here in case it has to be rebuilt.
+
 - **TestGround > IT Request Form Test Ground > Setup IT Request Access List** runs `ensureItRequestList()`: creates the list if it is missing and adds any missing columns. Safe to re-run.
 - **Permissions:** most staff are read-only on the site, so the list needs its own permissions or their submits fail with 403. Follow [SharePoint staff write permissions](../guides/sharepoint-staff-write-permissions.md): break inheritance, give *Everyone except external users* **Contribute**, and set item-level security (Read: own items; Create/Edit: own items). The IT Unit (Owners/Members) still sees and edits every row.
 
