@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { FormRenderer } from '@/components/forms/FormRenderer';
 import { FormLayoutView, FormLayoutWrapper } from '@/components/forms/FormLayoutWrapper';
-import LeaveApplicationPaper from '@/components/forms/LeaveApplicationPaper';
 import PrintLeaveApplicationModal from '@/components/forms/PrintLeaveApplicationModal';
 import { leaveApplicationTemplate } from '@/config/formTemplates';
 import { useRoleBasedAuth } from '@/hooks/useRoleBasedAuth';
@@ -456,14 +455,6 @@ const LeaveApplicationPage: React.FC = () => {
               onSubmit={onSubmit}
               showErrorToast={false}
             />
-          </>
-        }
-        paperContent={
-          <>
-
-            <form onSubmit={methods.handleSubmit(onSubmit)}>
-              <LeaveApplicationPaper />
-            </form>
           </>
         }
         trackingContent={

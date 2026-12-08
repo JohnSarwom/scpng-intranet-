@@ -12,7 +12,6 @@ Last updated 2026-12-08 ([change record](../changes/2026-12-08-it-request-form-p
 
 The completion bar counts only the questions currently on screen, so it reaches 100%. Answers are saved as a draft on the computer every few seconds and when **Save Draft** is pressed; a successful submit clears the draft.
 
-- **Paper Form** tab: a printable copy filled in live from the answers, with the requester's name, email, position and unit.
 - **My Applications** tab: the person's own requests with reference number, date, priority, **status** and any **IT notes**.
 
 The requester is taken from the Microsoft sign-in (`useGraphProfile`, names from the staff roster), not typed in.
@@ -62,7 +61,6 @@ Open the list in SharePoint, set **Status** as work progresses and write anythin
 | File | Role |
 |---|---|
 | `src/components/forms/ITRequestPage.tsx` | Page: identity, submit, draft, tabs |
-| `src/components/forms/ITRequestPaper.tsx` | Printable view |
 | `src/components/forms/MyITRequests.tsx` | My Applications tab |
 | `src/modules/it-request/config.ts` | List name, columns, answer labels, statuses |
 | `src/modules/it-request/fields.ts` | Answers to SharePoint row (only the chosen type's answers are sent) |
