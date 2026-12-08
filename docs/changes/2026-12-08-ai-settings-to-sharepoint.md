@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Date** | 2026-12-08 |
-| **Status** | In progress (code on branch, not merged; SharePoint item created on production) |
+| **Status** | Live on production (2026-12-08). Open: who can read `InternalAppSettings`. |
 | **Programme step** | None (part of retiring Supabase: the intranet is moving to a SharePoint-only backend) |
-| **Branch / PR / commits** | `feat/ai-settings-sharepoint` (from `main` at 1723864), not yet committed |
+| **Branch / PR / commits** | `feat/ai-settings-sharepoint`, PR #35, commit 85b1571, merge commit 4ee8845 |
 | **Decisions used** | Owner, 2026-12-08: move the AI button's settings off Supabase to SharePoint. |
 
 ## Why
@@ -40,10 +40,13 @@ The **Improve with AI** button (on form, task, ticket, KPI/KRA, project and risk
   - On the IT request form, the button showed and "Fix grammar" returned three rewrites.
   - The cached settings came from a fetch made after the SharePoint item was created.
   - No request went to `news_api_settings`.
+- **Live site, after the deploy of PR #35:**
+  - The new bundle contains the SharePoint setting name.
+  - After the cached copy in the browser was cleared, the settings were fetched again: on, `gemini-3.5-flash-lite`.
+  - The button showed on the IT request form, and "Fix grammar" returned three rewrites. Nothing was submitted.
 - **Not checked:**
   - Saving from Admin > API Management. The test account's app role cannot open the admin page; the save uses the same `setAppSetting()` as the Gemini key, which already works.
   - Turning the button off through SharePoint, to see it disappear. Changing the live setting from the session was blocked as a production change. The parse behaviour is covered by the tests.
-  - The live site, until this is merged and deployed.
 
 ## Follow-ups and open items
 
@@ -59,3 +62,4 @@ Revert the commit on `feat/ai-settings-sharepoint` (or its merge commit). The bu
 ## History
 
 - 2026-12-08: change made, SharePoint item created, record written on branch `feat/ai-settings-sharepoint`.
+- 2026-12-08: PR #35 merged to `main` (4ee8845); Vercel production deploy succeeded; checked on the live site. Status: live.
