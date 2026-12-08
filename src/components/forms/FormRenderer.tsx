@@ -15,6 +15,7 @@ import {
   getDateRangePairs,
   isBeforeDateValue,
 } from './formDateRangeUtils';
+import { getVisibleSections, isConditionMet } from './formVisibility';
 
 interface FormRendererProps {
   template: FormTemplate;
@@ -47,7 +48,6 @@ export const FormRenderer: React.FC<FormRendererProps> = ({
 }) => {
   const { toast } = useToast();
   const [currentSection, setCurrentSection] = useState(0);
-  const [visibleSections, setVisibleSections] = useState<FormSection[]>(template.sections);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -66,6 +66,12 @@ export const FormRenderer: React.FC<FormRendererProps> = ({
 
   // Watch form data for auto-save functionality
   const watchedData = watch();
+  // Sections with a showWhen rule appear only when it holds (e.g. Equipment vs Access on the IT form).
+  const visibleSections = useMemo<FormSection[]>(
+    () => getVisibleSections(template.sections, watchedData),
+    [template.sections, watchedData],
+  );
+  const visibleSectionKey = visibleSections.map(section => section.id).join('|');
   const allVisibleFields = useMemo(
     () => visibleSections.flatMap(section => section.fields),
     [visibleSections],
@@ -92,77 +98,20 @@ export const FormRenderer: React.FC<FormRendererProps> = ({
     });
   }, [dateRangePairs, watchedData, setValue, clearErrors]);
 
+  // When an answer adds or removes sections, start again from the first one so
+  // nobody is left on a step that no longer exists.
+  const previousSectionKey = React.useRef(visibleSectionKey);
   useEffect(() => {
-    const requestAccessType = watchedData['requestAccessType'];
-    if (requestAccessType) {
-      const baseSections = template.sections.filter(s => s.id === 'request_info' || s.id === 'request_details');
-      if (requestAccessType === 'equipment') {
-        const equipmentSection = template.sections.find(s => s.id === 'equipment_request');
-        if (equipmentSection) {
-          setVisibleSections([baseSections[0], equipmentSection, baseSections[1]]);
-        }
-      } else if (requestAccessType === 'access') {
-        const accessSection = template.sections.find(s => s.id === 'access_request');
-        if (accessSection) {
-          setVisibleSections([baseSections[0], accessSection, baseSections[1]]);
-        }
-      } else if (requestAccessType === 'other') {
-        // 'Other' - skip both equipment and access sections entirely
-        setVisibleSections([baseSections[0], baseSections[1]]);
-      } else {
-        setVisibleSections(template.sections);
-      }
-      // Reset to first section when logic changes the visible sections
-      setCurrentSection(0);
-    } else {
-      setVisibleSections(template.sections);
-    }
-  }, [watchedData['requestAccessType'], template.sections]);
+    if (previousSectionKey.current === visibleSectionKey) return;
+    previousSectionKey.current = visibleSectionKey;
+    setCurrentSection(0);
+  }, [visibleSectionKey]);
 
   // Check if field should be shown based on conditional logic
-  const shouldShowField = useCallback((field: FormFieldType): boolean => {
-    if (!field.showWhen) return true;
-
-    const { field: dependentField, operator, value } = field.showWhen;
-    const dependentValue = watchedData[dependentField];
-
-    switch (operator) {
-      case 'equals':
-        return dependentValue === value;
-      case 'notEquals':
-        return dependentValue !== value;
-      case 'contains':
-        return Array.isArray(dependentValue)
-          ? dependentValue.includes(value)
-          : String(dependentValue || '').includes(value);
-      case 'isEmpty':
-        return !dependentValue || dependentValue === '';
-      case 'isNotEmpty':
-        return dependentValue && dependentValue !== '';
-      default:
-        return true;
-    }
-  }, [watchedData]);
-
-  // Calculate form completion percentage
-  const calculateProgress = useCallback(() => {
-    if (!visibleSections) return 0;
-
-    const allFields = visibleSections.flatMap(section => section.fields);
-    // Filter by both required AND currently visible
-    const relevantRequiredFields = allFields.filter(field => field.required && shouldShowField(field));
-
-    if (relevantRequiredFields.length === 0) return 100;
-
-    const filledRequiredFields = relevantRequiredFields.filter(field => {
-      const value = watchedData[field.name];
-      return value !== undefined && value !== null && value !== '';
-    });
-
-    return Math.round((filledRequiredFields.length / relevantRequiredFields.length) * 100);
-  }, [visibleSections, watchedData, shouldShowField]);
-
-  const progress = calculateProgress();
+  const shouldShowField = useCallback(
+    (field: FormFieldType): boolean => isConditionMet(field.showWhen, watchedData),
+    [watchedData],
+  );
 
   // Auto-save functionality
   useEffect(() => {
@@ -299,7 +248,7 @@ export const FormRenderer: React.FC<FormRendererProps> = ({
     );
   };
 
-  const currentSectionData = visibleSections[currentSection];
+  const currentSectionData = visibleSections[Math.min(currentSection, visibleSections.length - 1)];
   const isFirstSection = currentSection === 0;
   const isLastSection = currentSection === visibleSections.length - 1;
   const canProceed = mode === 'fill' && !isSubmitting;

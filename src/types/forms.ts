@@ -60,15 +60,18 @@ export interface FormField {
   validation?: FormValidationRule[];
   
   // Conditional logic
-  showWhen?: {
-    field: string;
-    operator: 'equals' | 'notEquals' | 'contains' | 'isEmpty' | 'isNotEmpty';
-    value: any;
-  };
+  showWhen?: FormCondition;
   
   // Layout and styling
   width?: 'full' | 'half' | 'third' | 'quarter';
   className?: string;
+}
+
+/** Show a field or section only when another field's answer matches. */
+export interface FormCondition {
+  field: string;
+  operator: 'equals' | 'notEquals' | 'contains' | 'isEmpty' | 'isNotEmpty';
+  value?: any;
 }
 
 export interface FormSection {
@@ -77,6 +80,8 @@ export interface FormSection {
   description?: string;
   collapsible?: boolean;
   collapsed?: boolean;
+  /** Hide the whole section (and skip its required fields) unless this holds. */
+  showWhen?: FormCondition;
   fields: FormField[];
 }
 

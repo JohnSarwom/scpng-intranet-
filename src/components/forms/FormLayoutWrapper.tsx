@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Clock } from 'lucide-react';
 import { FormTemplate } from '@/types/forms';
 import { useFormContext, useWatch } from 'react-hook-form';
+import { getCompletionPercent } from './formVisibility';
 
 export type FormLayoutView = 'digital' | 'paper' | 'tracking';
 
@@ -48,23 +49,11 @@ export const FormLayoutWrapper: React.FC<FormLayoutWrapperProps> = ({
     const formContext = useFormContext();
     const watchedData = useWatch({ control: formContext.control });
 
-    // Calculate progress if template and form context exist
-    const calculateProgress = () => {
-        if (!template || !formContext || viewMode !== 'digital') return 0;
-
-        const allFields = template.sections.flatMap(section => section.fields);
-        const requiredFields = allFields.filter(field => field.required);
-        const filledRequiredFields = requiredFields.filter(field => {
-            const value = watchedData[field.name];
-            return value !== undefined && value !== null && value !== '';
-        });
-
-        return requiredFields.length > 0
-            ? Math.round((filledRequiredFields.length / requiredFields.length) * 100)
-            : 100;
-    };
-
-    const progress = calculateProgress();
+    // Progress counts only the required questions the person can currently see,
+    // so a form with alternative sections (Equipment or Access) can reach 100%.
+    const progress = template && viewMode === 'digital'
+        ? getCompletionPercent(template.sections, watchedData)
+        : 0;
 
     return (
         <div className="space-y-4">

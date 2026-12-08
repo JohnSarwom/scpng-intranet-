@@ -15,6 +15,7 @@ import { MOCK_DIVISIONS_DATA, MOCK_UNITS_DATA } from '@/mockData/orgData';
 import { fetchStaffMembers } from './staffService';
 import { DEMO_TASK_TEMPLATES } from '../mockData/demoTasks';
 import { DEMO_ASSET_TEMPLATES } from '../mockData/demoAssets';
+import { ensureItRequestList } from '@/modules/it-request/itRequestService';
 
 
 export class SharePointListSetupService {
@@ -1158,52 +1159,25 @@ export class SharePointListSetupService {
     }
 
     /**
-     * Setup IT_Request_Access_List standalone
+     * Setup IT_Request_Access_List: creates it if missing and adds any missing
+     * columns (definition in src/modules/it-request/config.ts). Safe to re-run.
+     * Staff still need Contribute on the list itself; see
+     * docs/guides/sharepoint-staff-write-permissions.md.
      */
     async setupITRequestList(): Promise<{ success: boolean; message: string; details: any }> {
-        console.log('🚀 [Setup] Setting up IT Request Access list...');
         try {
-            const listName = 'IT_Request_Access_List';
-
-            // 1. Check if exists
-            const check = await this.client.api(`/sites/${this.siteId}/lists`).filter(`displayName eq '${listName}'`).get();
-            if (check.value && check.value.length > 0) {
-                return { success: false, message: `List ${listName} already exists.`, details: check.value[0] };
-            }
-
-            // 2. Create List
-            const list = await this.client
-                .api(`/sites/${this.siteId}/lists`)
-                .post({
-                    displayName: listName,
-                    description: 'Backend for IT Access and Equipment Request form',
-                    columns: [
-                        { name: 'StaffName', text: {} },
-                        { name: 'StaffEmail', text: {} },
-                        { name: 'StaffID', text: {} },
-                        { name: 'Department', text: {} },
-                        { name: 'JobTitle', text: {} },
-                        { name: 'RequestType', choice: { choices: ['New Access', 'Modify Access', 'Deactivate Access', 'Equipment Request'] } },
-                        { name: 'Systems', text: { allowMultipleLines: true } }, // Storing multi-selection as string for simplicity in Graph
-                        { name: 'Priority', choice: { choices: ['Low', 'Medium', 'High', 'Urgent'] } },
-                        { name: 'Notes', text: { allowMultipleLines: true } },
-                        { name: 'Status', choice: { choices: ['Draft', 'Pending', 'Approved', 'Rejected'] } },
-                        { name: 'SubmissionDate', dateTime: {} }
-                    ],
-                    list: { template: 'genericList' }
-                });
-
-            console.log('✅ [Setup] IT Request Access list created');
-            return {
-                success: true,
-                message: 'IT Request Access list created successfully!',
-                details: list
-            };
+            const result = await ensureItRequestList(this.client);
+            const message = result.created
+                ? 'IT_Request_Access_List created. Next: give all staff Contribute on this list.'
+                : result.addedColumns.length
+                    ? `IT_Request_Access_List already existed; added columns: ${result.addedColumns.join(', ')}.`
+                    : 'IT_Request_Access_List already exists with every column.';
+            return { success: true, message, details: result };
         } catch (error: any) {
-            console.error('❌ [Setup] Failed to setup IT Request list:', error);
+            console.error('[Setup] Failed to set up the IT request list:', error);
             return {
                 success: false,
-                message: `Failed up IT Request list: ${error.message}`,
+                message: `Failed to set up the IT request list: ${error.message}`,
                 details: error
             };
         }
