@@ -31,5 +31,8 @@ jobs:
       - name: Reject new TypeScript diagnostics
         run: node scripts/check-typescript-baseline.mjs
 
+      - name: Type-check the AI gateway (api/)
+        run: npm run typecheck:api
+
       - name: Build production bundle
         run: npm run build
