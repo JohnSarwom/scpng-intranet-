@@ -2,7 +2,6 @@ import { useCallback } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useMsal } from '@azure/msal-react';
 import { useMicrosoftGraph } from '@/hooks/useMicrosoftGraph';
-import { useSupabaseAuth } from '@/hooks/useSupabaseAuth';
 
 /**
  * Single, cached resolver for the Gemini API key.
@@ -37,12 +36,11 @@ export const invalidateGeminiApiKey = (queryClient: QueryClient) =>
 
 export const useGeminiApiKey = (): GeminiApiKeyState => {
   const envKey = (import.meta.env.VITE_GEMINI_API_KEY as string | undefined)?.trim() || null;
-  const { isLoading: isAuthLoading } = useSupabaseAuth();
   const { inProgress: msalInProgress } = useMsal();
   const { getAppSetting } = useMicrosoftGraph();
   const queryClient = useQueryClient();
 
-  const authReady = !isAuthLoading && msalInProgress === 'none';
+  const authReady = msalInProgress === 'none';
 
   const query = useQuery<string | null>({
     queryKey: GEMINI_API_KEY_QUERY_KEY,

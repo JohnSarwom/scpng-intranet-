@@ -72,7 +72,7 @@ Open the list in SharePoint, set **Status** as work progresses and write anythin
 
 ## AI assistance
 
-The Details box has the shared **Improve with AI** button (`AiImproveButton`, used by every form textarea): Polish wording, Fix grammar, Expand into a description. It sends only the box's text, offers three rewrites, and the person chooses one (Undo is offered). It is hidden when no AI key is configured or the admin switches it off (Admin > API Management). Checked working on 2026-12-08.
+The Details box has the shared **Improve with AI** button (`AiImproveButton`, used by every form textarea): Polish wording, Fix grammar, Expand into a description. It sends only the box's text, offers three rewrites, and the person chooses one (Undo is offered). It is hidden when no AI key is configured or the admin switches it off (Admin > API Management; stored in SharePoint `InternalAppSettings` > `AITextAssistSettings`). Checked working on 2026-12-08.
 
 ## Not done yet
 

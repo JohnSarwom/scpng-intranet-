@@ -1,17 +1,23 @@
 import { useQuery } from '@tanstack/react-query';
-import { supabase, GLOBAL_SETTINGS_ID } from '@/lib/supabaseClient';
+import { useMsal } from '@azure/msal-react';
+import { useMicrosoftGraph } from '@/hooks/useMicrosoftGraph';
 import { DEFAULT_IMPROVE_MODEL } from '@/services/aiTextService';
 import { GEMINI_CHAT_MODEL, GEMINI_LITE_MODEL, GEMINI_MODEL_REPLACEMENTS } from '@/config/geminiModels';
 
 /**
- * Org-wide settings for the "Improve with AI" button, stored by admins in the
- * `prompts` JSON column of the Supabase `news_api_settings` row
- * (managed on the Admin > API Management page).
+ * Org-wide settings for the "Improve with AI" button.
  *
- *   prompts.text_improver_enabled  boolean  default true
- *   prompts.text_improver_model    string   default GEMINI_LITE_MODEL
+ * Stored in the SharePoint list `InternalAppSettings` on the intranet site,
+ * next to the Gemini key: item titled "AITextAssistSettings", column "Value",
+ * holding JSON such as
+ *
+ *   {"text_improver_enabled":true,"text_improver_model":"gemini-3.5-flash-lite"}
+ *
+ * Admins change it from Admin > API Management. If the item is missing or
+ * unreadable, the button uses the defaults (on, Flash-Lite).
  */
 export const AI_TEXT_ASSIST_SETTINGS_QUERY_KEY = ['ai-text-assist-settings'] as const;
+export const AI_TEXT_ASSIST_SETTING_NAME = 'AITextAssistSettings';
 
 export const AI_TEXT_ASSIST_MODEL_OPTIONS = [
   { value: GEMINI_LITE_MODEL, label: 'Gemini 3.5 Flash-Lite (fastest, cheapest)' },
@@ -28,7 +34,7 @@ export const DEFAULT_AI_TEXT_ASSIST_SETTINGS: AiTextAssistSettings = {
   model: DEFAULT_IMPROVE_MODEL,
 };
 
-/** Normalise whatever is in the prompts JSON into a settings object. */
+/** Normalise a settings object ({ text_improver_enabled, text_improver_model }) into settings. */
 export const parseAiTextAssistSettings = (prompts: unknown): AiTextAssistSettings => {
   const p = (prompts && typeof prompts === 'object' ? prompts : {}) as Record<string, unknown>;
   const enabled = typeof p.text_improver_enabled === 'boolean' ? p.text_improver_enabled : DEFAULT_AI_TEXT_ASSIST_SETTINGS.enabled;
@@ -40,20 +46,36 @@ export const parseAiTextAssistSettings = (prompts: unknown): AiTextAssistSetting
   return { enabled, model };
 };
 
+/** Reads the JSON kept in the SharePoint Value column. Anything unreadable gives the defaults. */
+export const parseAiTextAssistSettingValue = (raw: string | null | undefined): AiTextAssistSettings => {
+  if (!raw || !raw.trim()) return DEFAULT_AI_TEXT_ASSIST_SETTINGS;
+  try {
+    return parseAiTextAssistSettings(JSON.parse(raw));
+  } catch {
+    return DEFAULT_AI_TEXT_ASSIST_SETTINGS;
+  }
+};
+
+/** The JSON written to the SharePoint Value column (a single line of text, under 255 characters). */
+export const serializeAiTextAssistSettings = (settings: AiTextAssistSettings): string =>
+  JSON.stringify({ text_improver_enabled: settings.enabled, text_improver_model: settings.model.trim() });
+
 export const useAiTextAssistSettings = () => {
+  const { inProgress } = useMsal();
+  const { getAppSetting } = useMicrosoftGraph();
+
   const query = useQuery<AiTextAssistSettings>({
     queryKey: AI_TEXT_ASSIST_SETTINGS_QUERY_KEY,
+    enabled: inProgress === 'none',
     staleTime: 5 * 60 * 1000,
     gcTime: 60 * 60 * 1000,
     retry: 1,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('news_api_settings')
-        .select('prompts')
-        .eq('id', GLOBAL_SETTINGS_ID)
-        .single();
-      if (error) return DEFAULT_AI_TEXT_ASSIST_SETTINGS;
-      return parseAiTextAssistSettings(data?.prompts);
+      try {
+        return parseAiTextAssistSettingValue(await getAppSetting(AI_TEXT_ASSIST_SETTING_NAME));
+      } catch {
+        return DEFAULT_AI_TEXT_ASSIST_SETTINGS;
+      }
     },
   });
 
