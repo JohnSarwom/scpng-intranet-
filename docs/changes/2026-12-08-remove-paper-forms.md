@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Date** | 2026-12-08 |
-| **Status** | In progress (on branch, not merged) |
+| **Status** | Live on production (2026-12-08) |
 | **Programme step** | None |
-| **Branch / PR / commits** | `fix/remove-paper-forms` (from `main` at 4c0acbe), not yet committed |
+| **Branch / PR / commits** | `fix/remove-paper-forms`, PR #33, commit 21d71f3, merge commit d487ef3 |
 | **Decisions used** | Owner, 2026-12-08: remove the paper format from all forms. |
 
 ## Why
@@ -40,7 +40,8 @@ None.
   - IT request, Leave, Asset and Training forms each show only Digital Form and My Applications.
   - Website Feedback shows no tabs, as before.
   - The Leave form's My Applications tab still loads.
-- **Not checked:** printing a submitted leave application (this change does not touch it); the live site, until this is merged and deployed.
+- **Live site, after the deploy of PR #33:** the IT request, Leave, Asset and Training forms each show only Digital Form and My Applications.
+- **Not checked:** printing a submitted leave application (this change does not touch it).
 
 ## Follow-ups and open items
 
@@ -53,3 +54,4 @@ Revert the commit on `fix/remove-paper-forms` (or its merge commit). That restor
 ## History
 
 - 2026-12-08: change made and record written on branch `fix/remove-paper-forms`.
+- 2026-12-08: PR #33 merged to `main` (d487ef3); Vercel production deploy succeeded; checked on the live site. Status: live.
