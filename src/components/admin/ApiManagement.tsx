@@ -17,9 +17,11 @@ import { GEMINI_API_KEY_SETTING_NAME, invalidateGeminiApiKey } from "@/hooks/use
 import { GEMINI_CHAT_MODEL } from "@/config/geminiModels";
 import {
     AI_TEXT_ASSIST_MODEL_OPTIONS,
+    AI_TEXT_ASSIST_SETTING_NAME,
     AI_TEXT_ASSIST_SETTINGS_QUERY_KEY,
     DEFAULT_AI_TEXT_ASSIST_SETTINGS,
-    parseAiTextAssistSettings,
+    parseAiTextAssistSettingValue,
+    serializeAiTextAssistSettings,
 } from "@/hooks/useAiTextAssistSettings";
 import { useMsal } from "@azure/msal-react";
 import { getGraphClient } from "@/services/graphService";
@@ -122,6 +124,8 @@ const ApiManagement = () => {
     // The Gemini key lives in the SharePoint InternalAppSettings list, not Supabase.
     const [savedApiKey, setSavedApiKey] = useState('');
     const [isKeyLoading, setIsKeyLoading] = useState(true);
+    // Improve-with-AI settings also live in InternalAppSettings (item AITextAssistSettings).
+    const [savedTextAssistValue, setSavedTextAssistValue] = useState<string | null>(null);
 
     const [isConfigLoading, setIsConfigLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
@@ -144,9 +148,6 @@ const ApiManagement = () => {
 
                 if (data) {
                     setPrompts(data.prompts || {});
-                    const assist = parseAiTextAssistSettings(data.prompts);
-                    setTextImproverEnabled(assist.enabled);
-                    setTextImproverModel(assist.model);
                     if (data.prompts?.system_ticker_url) {
                         setTickerUrl(data.prompts.system_ticker_url);
                     }
@@ -166,10 +167,17 @@ const ApiManagement = () => {
         let cancelled = false;
         const loadKey = async () => {
             setIsKeyLoading(true);
-            const value = (await getAppSetting(GEMINI_API_KEY_SETTING_NAME)) || '';
+            const [value, assistRaw] = await Promise.all([
+                getAppSetting(GEMINI_API_KEY_SETTING_NAME),
+                getAppSetting(AI_TEXT_ASSIST_SETTING_NAME),
+            ]);
             if (cancelled) return;
-            setApiKey(value);
-            setSavedApiKey(value);
+            setApiKey(value || '');
+            setSavedApiKey(value || '');
+            const assist = parseAiTextAssistSettingValue(assistRaw);
+            setTextImproverEnabled(assist.enabled);
+            setTextImproverModel(assist.model);
+            setSavedTextAssistValue(assistRaw);
             setIsKeyLoading(false);
         };
         loadKey();
@@ -178,12 +186,12 @@ const ApiManagement = () => {
 
     const handleSaveConfig = async () => {
         setIsSaving(true);
-        // Prepare prompts object with ticker url integrated
+        // Prepare prompts object with ticker url integrated. The Improve-with-AI
+        // settings moved to SharePoint, so their old copies are dropped from here.
+        const { text_improver_enabled: _oldEnabled, text_improver_model: _oldModel, ...otherPrompts } = prompts || {};
         const updatedPrompts = {
-            ...prompts,
+            ...otherPrompts,
             system_ticker_url: tickerUrl,
-            text_improver_enabled: textImproverEnabled,
-            text_improver_model: textImproverModel,
         };
 
         const settingsData = {
@@ -205,12 +213,26 @@ const ApiManagement = () => {
                 invalidateGeminiApiKey(queryClient);
             }
 
+            // Improve-with-AI settings go to SharePoint too (InternalAppSettings > AITextAssistSettings).
+            const assistValue = serializeAiTextAssistSettings({ enabled: textImproverEnabled, model: textImproverModel });
+            if (assistValue !== savedTextAssistValue) {
+                const result = await setAppSetting(AI_TEXT_ASSIST_SETTING_NAME, assistValue);
+                if (!result.success) {
+                    console.error('[ApiManagement] Improve with AI settings save failed:', result.error);
+                    throw new Error(`Could not save the Improve with AI settings to SharePoint. ${result.error || 'Check you have edit access to the InternalAppSettings list.'}`);
+                }
+                setSavedTextAssistValue(assistValue);
+                // Improve-with-AI buttons read these settings through React Query; refresh them now.
+                queryClient.invalidateQueries({ queryKey: AI_TEXT_ASSIST_SETTINGS_QUERY_KEY });
+            }
+
+            // The ticker URL (and other non-AI settings) are still kept in Supabase.
             const { error } = await supabase.from('news_api_settings').upsert(settingsData, { onConflict: 'id' });
-            if (error) throw error;
+            if (error) {
+                throw new Error(`The AI settings were saved to SharePoint, but the ticker URL could not be saved: ${error.message}`);
+            }
             toast.success("Global configurations saved successfully");
             setPrompts(updatedPrompts);
-            // Improve-with-AI buttons read these settings through React Query; refresh them now.
-            queryClient.invalidateQueries({ queryKey: AI_TEXT_ASSIST_SETTINGS_QUERY_KEY });
         } catch (error: any) {
             toast.error("Failed to save", { description: error.message, duration: 20000 });
         } finally {
@@ -384,7 +406,7 @@ const ApiManagement = () => {
                     <h2 className="text-2xl font-bold tracking-tight">API & Integrations</h2>
                     <p className="text-muted-foreground">Manage external API keys, integration links, and monitor system health.</p>
                 </div>
-                <Button onClick={handleSaveConfig} disabled={isSaving || isConfigLoading}>
+                <Button onClick={handleSaveConfig} disabled={isSaving || isConfigLoading || isKeyLoading}>
                     {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                     Save Configurations
                 </Button>
@@ -437,7 +459,7 @@ const ApiManagement = () => {
                             Improve with AI
                         </CardTitle>
                         <CardDescription>
-                            The sparkle button on task, ticket, KPI/KRA, project, risk and form fields that fixes grammar or polishes wording. Uses the Gemini key above.
+                            The sparkle button on task, ticket, KPI/KRA, project, risk and form fields that fixes grammar or polishes wording. Uses the Gemini key above. Stored in the SharePoint list <span className="font-mono">InternalAppSettings</span> (item <span className="font-mono">AITextAssistSettings</span>).
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">

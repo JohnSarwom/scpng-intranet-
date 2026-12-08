@@ -56,11 +56,12 @@ Instead of building a massive LangChain or RAG backend, the application passes e
 ---
 
 ## 🔑 Authentication / Token Management
-Rather than exposing API keys directly, the key defaults to `import.meta.env.VITE_GEMINI_API_KEY`.
-Using `useMicrosoftGraph()`, the system falls back to fetching a SharePoint Config List key, or falls back to Supabase `news_api_settings` to ensure that API keys can be rotated globally by IT without requiring a hard rebuild of the React artifacts.
+Every AI feature reads the Gemini key through `useGeminiApiKey()`, from the SharePoint list `InternalAppSettings` on the intranet site (item `GeminiAPIKey`, column `Value`), so IT can rotate it without a rebuild. `VITE_GEMINI_API_KEY` overrides it for local development only. Supabase is not used.
+
+The Improve-with-AI button's on/off switch and model are in the same list (item `AITextAssistSettings`, JSON), read by `useAiTextAssistSettings()` and edited on Admin > API Management (updated 2026-12-08).
 
 > [!WARNING]
-> When fetching the fallback key from Supabase `news_api_settings` (ID: `GLOBAL_SETTINGS`), ensure to destructure the response as `{ data, error }` built into the Supabase JS client. Do not use custom aliases like `{ appData }` directly in the destructure, as it will evaluate to undefined.
+> `InternalAppSettings` inherits the site's permissions. Staff who only have the site's "Everyone except external users" access cannot read it, so the key does not load and AI features are hidden for them. See the [2026-12-08 change record](../changes/2026-12-08-ai-settings-to-sharepoint.md).
 
 ## ⚠️ Type Safety Considerations
 When serializing context objects inside the `serialize*Context()` functions, ensure your mapped properties match the actual Typescript definitions (e.g., in `src/types/index.ts`). For example:
