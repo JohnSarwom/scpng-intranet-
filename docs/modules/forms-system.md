@@ -72,7 +72,9 @@ Forms support conditional field visibility based on other field values:
 Supported operators:
 - `equals` / `notEquals`: Exact value matching
 - `contains`: Array or string contains value
-- `isEmpty` / `isNotEmpty`: Value presence checking
+- `isEmpty` / `isNotEmpty`: Value presence checking (an empty checkbox list counts as empty)
+
+A **section** can carry the same `showWhen` rule. A hidden section is skipped by Next/Previous, its required questions are not checked, and it does not count towards the completion bar (since 2026-12-08; the IT request form uses this to show either the Equipment or the Access section). The rules live in `src/components/forms/formVisibility.ts`, shared by `FormRenderer` and `FormLayoutWrapper`.
 
 #### Validation System
 Multi-level validation with custom error messages:

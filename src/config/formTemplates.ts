@@ -572,12 +572,12 @@ export const itRequestTemplate: FormTemplate = {
   id: 'it-equipment-access-request',
   title: 'IT Equipment & Access Request Form',
   description: 'Request for IT equipment or system access',
-  version: '1.0',
+  version: '1.1',
   divisionId: 'corporate-services-division',
   category: 'it',
   estimatedTime: '10-15 minutes',
   status: 'active',
-  lastUpdated: '2024-07-30',
+  lastUpdated: '2026-12-08',
   sections: [
     {
       id: 'request_info',
@@ -603,6 +603,7 @@ export const itRequestTemplate: FormTemplate = {
     {
       id: 'equipment_request',
       title: 'Equipment Request',
+      showWhen: { field: 'requestAccessType', operator: 'equals', value: 'equipment' },
       fields: [
         createCheckboxGroupField('equipment', 'Equipment', [
           { value: 'laptop', label: 'Laptop' },
@@ -622,6 +623,7 @@ export const itRequestTemplate: FormTemplate = {
     {
       id: 'access_request',
       title: 'Access Request',
+      showWhen: { field: 'requestAccessType', operator: 'equals', value: 'access' },
       fields: [
         createCheckboxGroupField('access', 'Access', [
           { value: 'email_password_reset', label: 'Email Password Reset' },
@@ -641,7 +643,10 @@ export const itRequestTemplate: FormTemplate = {
       id: 'request_details',
       title: 'Request / Access Details',
       fields: [
-        createTextareaField('details', 'Details', true, 5),
+        {
+          ...createTextareaField('details', 'Details', true, 5),
+          placeholder: 'What do you need, and why? Include the device, system or account involved.',
+        },
         {
           ...createDateField('startDate', 'Intended Start Date of Use'),
           showWhen: { field: 'requestAccessType', operator: 'equals', value: 'equipment' }

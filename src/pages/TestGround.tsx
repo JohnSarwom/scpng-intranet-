@@ -18,6 +18,9 @@ import { StrategyMigrationService } from '@/services/strategyMigrationService';
 import { AnnouncementsSharePointService } from '@/services/announcementsSharePointService';
 import { KraKpiSeedService } from '@/services/kraKpiSeedService';
 import { getGraphClient } from '@/services/graphService';
+import { buildItRequestFields } from '@/modules/it-request/fields';
+import { submitItRequest } from '@/modules/it-request/itRequestService';
+import { describeItRequestError } from '@/modules/it-request/saveErrors';
 import {
     Settings,
     Loader2,
@@ -107,7 +110,7 @@ const TestGround = () => {
 
     const [recentITRequests, setRecentITRequests] = useState<any[]>([]);
     const [isLoadingRequests, setIsLoadingRequests] = useState(false);
-    const { addSharePointListItem, isLoading: isSubmittingForm } = useSharePointUpload();
+    const { isLoading: isSubmittingForm } = useSharePointUpload();
     const form = useForm({ defaultValues: {} });
 
     const loadRecentITRequests = async () => {
@@ -1210,22 +1213,14 @@ const TestGround = () => {
         try {
             toast({ title: "📤 Submitting", description: "Uploading IT Request to SharePoint..." });
 
-            // Map form data to SharePoint schema
-            const mappedData = {
-                StaffName: data.name || roleUser?.display_name || 'Anonymous',
-                StaffEmail: data.email || roleUser?.email || '',
-                StaffID: data.payrollNumber || '',
-                Department: data.division || '',
-                JobTitle: data.jobTitle || 'Staff',
-                RequestType: data.requestAccessType || 'Equipment Request',
-                Systems: Array.isArray(data.access) ? data.access.join(', ') : (Array.isArray(data.equipment) ? data.equipment.join(', ') : ''),
-                Priority: data.priority || 'Medium',
-                Notes: data.details || '',
-                Status: 'Pending',
-                SubmissionDate: new Date().toISOString()
-            };
-
-            const result = await addSharePointListItem('/sites/scpngintranet', 'IT_Request_Access_List', mappedData);
+            // Same mapping and save path as the live form (src/modules/it-request).
+            const graphClient = await getGraphClient(msalInstance);
+            if (!graphClient) throw new Error('Sign in again.');
+            const fields = buildItRequestFields(data, {
+                name: roleUser?.user_name || '',
+                email: roleUser?.user_email || '',
+            });
+            const result = await submitItRequest(graphClient, fields);
 
             if (result) {
                 toast({ title: "✅ Submitted", description: "IT Request submitted successfully!" });
@@ -1234,7 +1229,7 @@ const TestGround = () => {
                 throw new Error('Failed to submit');
             }
         } catch (error: any) {
-            toast({ title: "❌ Submission Failed", description: error.message, variant: "destructive" });
+            toast({ title: "❌ Submission Failed", description: describeItRequestError(error), variant: "destructive" });
         }
     };
 
@@ -3109,7 +3104,7 @@ const TestGround = () => {
                                         ) : (
                                             recentITRequests.map((req) => (
                                                 <TableRow key={req.id}>
-                                                    <TableCell className="font-medium">{req.fields?.StaffName}</TableCell>
+                                                    <TableCell className="font-medium">{req.fields?.RequesterName}</TableCell>
                                                     <TableCell>{req.fields?.RequestType}</TableCell>
                                                     <TableCell>
                                                         <Badge variant={req.fields?.Priority === 'Urgent' ? 'destructive' : 'secondary'}>
@@ -3120,7 +3115,7 @@ const TestGround = () => {
                                                         <Badge variant="outline">{req.fields?.Status}</Badge>
                                                     </TableCell>
                                                     <TableCell className="text-xs">
-                                                        {req.fields?.SubmissionDate ? new Date(req.fields.SubmissionDate).toLocaleDateString() : '-'}
+                                                        {req.createdDateTime ? new Date(req.createdDateTime).toLocaleDateString() : '-'}
                                                     </TableCell>
                                                 </TableRow>
                                             ))
