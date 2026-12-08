@@ -216,7 +216,6 @@ const WebsiteFeedbackPage: React.FC = () => {
       <FormLayoutWrapper
         title="New Website Upgrade — Feedback"
         template={websiteFeedbackTemplate}
-        showPaperTab={false}
         showTrackingTab={false}
         digitalContent={
           <div>
@@ -229,13 +228,6 @@ const WebsiteFeedbackPage: React.FC = () => {
             />
             {screenshotUploadSection}
           </div>
-        }
-        paperContent={
-          <Card>
-            <CardContent className="py-8 text-center text-muted-foreground">
-              Paper view not applicable for this feedback form.
-            </CardContent>
-          </Card>
         }
         trackingContent={
           <Card>

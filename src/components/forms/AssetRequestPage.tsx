@@ -2,7 +2,6 @@ import React from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { FormRenderer } from '@/components/forms/FormRenderer';
 import { FormLayoutWrapper } from '@/components/forms/FormLayoutWrapper';
-import { GenericPaperForm } from '@/components/forms/GenericPaperForm';
 import { assetRequestTemplate } from '@/config/formTemplates';
 import { Card, CardContent } from '@/components/ui/card';
 import { toast } from 'sonner';
@@ -35,11 +34,6 @@ const AssetRequestPage: React.FC = () => {
                         onSave={handleFormSave}
                         onCancel={() => window.history.back()}
                     />
-                }
-                paperContent={
-                    <div className="flex justify-center p-4">
-                        <GenericPaperForm template={assetRequestTemplate} />
-                    </div>
                 }
                 trackingContent={
                     <Card>

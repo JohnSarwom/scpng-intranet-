@@ -10,16 +10,14 @@ import { FormTemplate } from '@/types/forms';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { getCompletionPercent } from './formVisibility';
 
-export type FormLayoutView = 'digital' | 'paper' | 'tracking';
+export type FormLayoutView = 'digital' | 'tracking';
 
 export interface FormLayoutWrapperProps {
     title: string;
     template?: FormTemplate;
     onDebugSchema?: () => void;
     digitalContent: React.ReactNode;
-    paperContent: React.ReactNode;
     trackingContent: React.ReactNode;
-    showPaperTab?: boolean;
     showTrackingTab?: boolean;
     showProgress?: boolean;
     activeView?: FormLayoutView;
@@ -31,9 +29,7 @@ export const FormLayoutWrapper: React.FC<FormLayoutWrapperProps> = ({
     template,
     onDebugSchema,
     digitalContent,
-    paperContent,
     trackingContent,
-    showPaperTab = true,
     showTrackingTab = true,
     showProgress = true,
     activeView,
@@ -73,10 +69,9 @@ export const FormLayoutWrapper: React.FC<FormLayoutWrapperProps> = ({
                                 Debug Schema
                             </Button>
                         )}
-                        {(showPaperTab || showTrackingTab) && (
+                        {showTrackingTab && (
                             <TabsList className="dark:bg-gray-800 dark:border-white/10 p-1">
                                 <TabsTrigger value="digital" className="dark:data-[state=active]:bg-gray-700">Digital Form</TabsTrigger>
-                                {showPaperTab && <TabsTrigger value="paper" className="dark:data-[state=active]:bg-gray-700">Paper Form</TabsTrigger>}
                                 {showTrackingTab && <TabsTrigger value="tracking" className="dark:data-[state=active]:bg-gray-700">My Applications</TabsTrigger>}
                             </TabsList>
                         )}
@@ -117,9 +112,6 @@ export const FormLayoutWrapper: React.FC<FormLayoutWrapperProps> = ({
 
                 <TabsContent value="digital">
                     {digitalContent}
-                </TabsContent>
-                <TabsContent value="paper">
-                    {paperContent}
                 </TabsContent>
                 <TabsContent value="tracking">
                     {trackingContent}

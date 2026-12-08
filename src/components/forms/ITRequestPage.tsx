@@ -1,14 +1,12 @@
 import React from 'react';
-import { FormProvider, useForm, useWatch } from 'react-hook-form';
+import { FormProvider, useForm } from 'react-hook-form';
 import { useMsal } from '@azure/msal-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { FormRenderer } from '@/components/forms/FormRenderer';
 import { FormLayoutWrapper } from '@/components/forms/FormLayoutWrapper';
-import { ITRequestPaper } from '@/components/forms/ITRequestPaper';
 import { MyITRequests, MY_IT_REQUESTS_QUERY_KEY } from '@/components/forms/MyITRequests';
 import { itRequestTemplate } from '@/config/formTemplates';
-import { FormSubmission } from '@/types/forms';
 import { useGraphProfile } from '@/hooks/useGraphProfile';
 import { getGraphClient } from '@/services/graphService';
 import { buildItRequestFields, type ItRequester } from '@/modules/it-request/fields';
@@ -24,7 +22,6 @@ const ITRequestPage: React.FC = () => {
   const queryClient = useQueryClient();
 
   const form = useForm({ defaultValues: {} });
-  const liveValues = useWatch({ control: form.control });
 
   // The requester comes from the Microsoft sign-in (with roster names), never from what was typed.
   const account = accounts[0];
@@ -77,16 +74,6 @@ const ITRequestPage: React.FC = () => {
     }
   }, [form]);
 
-  const paperSubmission: FormSubmission = {
-    id: `draft_${itRequestTemplate.id}`,
-    formTemplateId: itRequestTemplate.id,
-    status: 'draft',
-    data: liveValues as Record<string, unknown>,
-    submittedBy: requester.email,
-    submittedAt: '',
-    history: [],
-  };
-
   return (
     <FormProvider {...form}>
       <FormLayoutWrapper
@@ -101,7 +88,6 @@ const ITRequestPage: React.FC = () => {
             onCancel={() => window.history.back()}
           />
         }
-        paperContent={<ITRequestPaper submission={paperSubmission} requester={requester} />}
         trackingContent={<MyITRequests email={requester.email} />}
       />
     </FormProvider>
