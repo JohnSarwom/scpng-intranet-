@@ -56,7 +56,11 @@ Instead of building a massive LangChain or RAG backend, the application passes e
 ---
 
 ## 🔑 Authentication / Token Management
-Every AI feature reads the Gemini key through `useGeminiApiKey()`, from the SharePoint list `InternalAppSettings` on the intranet site (item `GeminiAPIKey`, column `Value`), so IT can rotate it without a rebuild. `VITE_GEMINI_API_KEY` overrides it for local development only. Supabase is not used.
+Every AI feature checks `useAiStatus()` and sends its request with `requestAiContent({ feature, ... })` (`src/services/aiClient.ts`). Which way the request goes depends on the AI gateway switch (`src/config/aiConnection.ts`):
+- **Switch off (current production setting):** the key is read from the SharePoint list `InternalAppSettings` on the intranet site (item `GeminiAPIKey`, column `Value`), and the browser calls Google directly. `VITE_GEMINI_API_KEY` overrides it for local development only.
+- **Switch on:** requests go to the intranet's own `/api/ai` with the person's Microsoft sign-in, and the key stays on the server. See [AI gateway](ai-gateway.md).
+
+Supabase is not used.
 
 The Improve-with-AI button's on/off switch and model are in the same list (item `AITextAssistSettings`, JSON), read by `useAiTextAssistSettings()` and edited on Admin > API Management (updated 2026-12-08).
 

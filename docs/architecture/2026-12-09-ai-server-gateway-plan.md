@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Date** | 2026-12-09 |
-| **Status** | Recommendations D1 to D5 accepted by the owner on 2026-12-09. Phase 1 live on production since 2026-12-09 (PR #37), answering "not set up" until Phase 0 is done ([record](../changes/2026-12-09-ai-gateway-phase1.md), [module doc](../modules/ai-gateway.md)). Phase 0 (Entra, Vercel, new key) is with the owner/IT. |
+| **Status** | Recommendations D1 to D5 accepted by the owner on 2026-12-09. Phase 1 live on production since 2026-12-09 (PR #37), answering "not set up" until Phase 0 is done ([record](../changes/2026-12-09-ai-gateway-phase1.md), [module doc](../modules/ai-gateway.md)). Phase 2 (browser side, behind a switch that is off) built on branch `feat/ai-gateway-phase2` ([record](../changes/2026-12-09-ai-gateway-phase2.md)). Owner, 2026-12-09: gateway size limits raised per feature (D3), because the AI Hub sends whole Acts. Phase 0 (Entra, Vercel, new key) is with the owner/IT. |
 | **Replaces** | The "quick fix" of giving all staff Read on `InternalAppSettings` |
 | **Related** | [2026-12-08 AI settings move](../changes/2026-12-08-ai-settings-to-sharepoint.md), PR #23 (`feat/workflow-studio`, open: shared AI routing with gateway support) |
 
@@ -48,7 +48,7 @@ Google Gemini  (Groq optional as fallback)
 |---|---|---|---|
 | D1 | How the server knows who is asking | **A dedicated sign-in scope.** On the intranet's existing app registration, use "Expose an API" to add the scope `api://<intranet client id>/AI.Access`. The browser asks MSAL for a token for that scope; the server checks it against Microsoft's published keys. | This is the standard way, and the token can only be used for AI. The alternative (sending the person's Graph token and checking it by calling Graph `/me`) needs no Azure setup, but it hands the server a token that can read SharePoint and send mail. **Needs:** an Entra admin to add the scope and, if the tenant blocks user consent, grant admin consent. |
 | D2 | Where the server runs | **Vercel function in this repository** (`api/ai.ts`). | It ships with the site and lives at the same address, so no CORS is needed. Keys go in Vercel's environment settings. PR #23's notes mention Cloudflare; a Cloudflare Worker would also work, but it means a second platform to run and secure. |
-| D3 | Per-person limit | **Start with a cap on request size and answer length, plus logging; add a per-person hourly limit only if logs show abuse.** | A reliable per-person counter needs a store (for example Vercel KV), which adds cost and setup. Google's own quota stays as the backstop. |
+| D3 | Per-person limit | **Start with a cap on request size and answer length, plus logging; add a per-person hourly limit only if logs show abuse.** Size caps set per feature on 2026-12-09 (owner): 2,000,000 characters for the AI Hub and analysis chats, 32,000 for Improve with AI. | A reliable per-person counter needs a store (for example Vercel KV), which adds cost and setup. Google's own quota stays as the backstop. |
 | D4 | Groq | **Keep it as a server-side fallback only if PR #23 merges.** Otherwise drop it and delete the `GroqAPIKey` item. | Main does not use Groq. |
 | D5 | Order with PR #23 | **Merge PR #23 first (or rebase this work onto it), then build the gateway to its contract.** | This avoids two different browser routes to the gateway. If PR #23 is not ready, switch `geminiClient.ts` on `main` to the same contract; PR #23 then needs only its settings. |
 
@@ -119,7 +119,7 @@ Google Gemini  (Groq optional as fallback)
 | Risk | Handling |
 |---|---|
 | Entra admin consent is not available | Fall back to D1's alternative (Graph `/me` check) for Phase 1 only. Tokens are never logged or stored, and the dedicated scope comes in later. |
-| Vercel time limit cuts off long chat answers | Set `maxDuration`. The client already caps waiting at 65 s, and the server caps answer length. |
+| Vercel time limit cuts off long chat answers | Set `maxDuration`, and cap answer length on the server. 2026-12-09: Google took up to 91 s, so Fluid compute is on and the limits are 300 s (Vercel), 280 s (server) and 290 s (browser). |
 | Gateway outage takes AI down for everyone | Plain-language error ("The secure AI service could not be reached"). Phase 2's switch can restore the direct path until Phase 4. |
 | Misuse by a signed-in user | Size and output caps, tenant-only tokens, logs of who used what. Add a per-person limit (D3) if needed. |
 | Privacy: staff text passes through the server | The server forwards it to Google as the browser does today; it is not stored or logged. |

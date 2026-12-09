@@ -16,6 +16,10 @@ import { useMicrosoftGraph } from '@/hooks/useMicrosoftGraph';
  *
  * The value is cached in React Query for the session so the lookup happens
  * once, not once per component. It is never persisted to browser storage.
+ *
+ * Features do not call this directly any more: they use useAiStatus, which only
+ * reads the key while the AI gateway switch is off (see src/config/aiConnection.ts).
+ * Removed in Phase 4 of docs/architecture/2026-12-09-ai-server-gateway-plan.md.
  */
 export const GEMINI_API_KEY_QUERY_KEY = ['gemini-api-key'] as const;
 export const GEMINI_API_KEY_SETTING_NAME = 'GeminiAPIKey';
@@ -34,7 +38,7 @@ export interface GeminiApiKeyState {
 export const invalidateGeminiApiKey = (queryClient: QueryClient) =>
   queryClient.invalidateQueries({ queryKey: GEMINI_API_KEY_QUERY_KEY });
 
-export const useGeminiApiKey = (): GeminiApiKeyState => {
+export const useGeminiApiKey = ({ enabled = true }: { enabled?: boolean } = {}): GeminiApiKeyState => {
   const envKey = (import.meta.env.VITE_GEMINI_API_KEY as string | undefined)?.trim() || null;
   const { inProgress: msalInProgress } = useMsal();
   const { getAppSetting } = useMicrosoftGraph();
@@ -44,7 +48,7 @@ export const useGeminiApiKey = (): GeminiApiKeyState => {
 
   const query = useQuery<string | null>({
     queryKey: GEMINI_API_KEY_QUERY_KEY,
-    enabled: !envKey && authReady,
+    enabled: enabled && !envKey && authReady,
     staleTime: 5 * 60 * 1000,
     gcTime: 60 * 60 * 1000,
     retry: 1,

@@ -52,7 +52,10 @@ export interface GatewayDeps {
   wait?: (ms: number) => Promise<void>;
   log?: (entry: GatewayLogEntry) => void;
   now?: () => number;
-  /** Overall limit for one request, under the function's 60 s limit. */
+  /**
+   * Overall limit for one request, under the function's 300 s limit (vercel.json, the Hobby
+   * maximum with Fluid compute). Google took up to 91 s to answer on 2026-12-09.
+   */
   deadlineMs?: number;
 }
 
@@ -96,7 +99,7 @@ export const createAiGateway = (deps: GatewayDeps) => {
   const { env } = deps;
   const now = deps.now ?? Date.now;
   const log = deps.log ?? ((entry: GatewayLogEntry) => console.log(JSON.stringify(entry)));
-  const deadlineMs = deps.deadlineMs ?? 55_000;
+  const deadlineMs = deps.deadlineMs ?? 280_000;
   const signInReady = !!env.tenantId && env.audiences.length > 0;
   const verifyToken =
     deps.verifyToken ??

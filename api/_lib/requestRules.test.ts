@@ -5,7 +5,7 @@ import {
   GEMINI_LITE_FALLBACK_MODELS,
   GEMINI_LITE_MODEL,
 } from '../../src/config/geminiModels';
-import { AI_INPUT_CHAR_BUDGET, MAX_OUTPUT_TOKENS, parseGatewayRequest, RequestRuleError } from './requestRules';
+import { AI_INPUT_CHAR_BUDGETS, MAX_OUTPUT_TOKENS, parseGatewayRequest, RequestRuleError } from './requestRules';
 
 const question = (text = 'Fix this sentence') => ({ contents: [{ role: 'user', parts: [{ text }] }] });
 
@@ -73,8 +73,18 @@ describe('AI gateway request rules', () => {
     ['no question', { feature: 'ai-hub', body: { contents: [] } }, 400, 'invalid-request'],
     ['a conversation that ends with the model', { feature: 'ai-hub', body: { contents: [{ role: 'model', parts: [{ text: 'Hi' }] }] } }, 400, 'invalid-request'],
     ['a model the service does not offer', { feature: 'ai-hub', body: question(), model: 'gemini-ultra-max' }, 400, 'model-not-allowed'],
-    ['a request over the text budget', { feature: 'ai-hub', body: question('x'.repeat(AI_INPUT_CHAR_BUDGET + 1)) }, 413, 'request-too-large'],
+    ['an AI Hub request over its text budget', { feature: 'ai-hub', body: question('x'.repeat(AI_INPUT_CHAR_BUDGETS['ai-hub'] + 1)) }, 413, 'request-too-large'],
+    ['an Improve-with-AI request over its text budget', { feature: 'writing', body: question('x'.repeat(AI_INPUT_CHAR_BUDGETS.writing + 1)) }, 413, 'request-too-large'],
   ])('refuses %s', (_name, raw, status, code) => {
     expect(refused(raw)).toEqual({ status, code });
+  });
+
+  it('accepts an AI Hub request carrying all four Acts (about 1.3 million characters)', () => {
+    const acts = 'x'.repeat(1_300_000);
+    const parsed = parseGatewayRequest({
+      feature: 'ai-hub',
+      body: { system_instruction: { parts: [{ text: acts }] }, contents: [{ role: 'user', parts: [{ text: 'What does section 12 say?' }] }] },
+    });
+    expect(parsed.body.system_instruction?.parts[0].text).toHaveLength(1_300_000);
   });
 });

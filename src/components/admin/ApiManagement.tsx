@@ -15,6 +15,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useMicrosoftGraph } from "@/hooks/useMicrosoftGraph";
 import { GEMINI_API_KEY_SETTING_NAME, invalidateGeminiApiKey } from "@/hooks/useGeminiApiKey";
 import { GEMINI_CHAT_MODEL } from "@/config/geminiModels";
+import { USE_AI_GATEWAY } from "@/config/aiConnection";
+import { useAiStatus } from "@/hooks/useAiStatus";
+import { readGatewayErrorCode, requestAiContent } from "@/services/aiClient";
 import {
     AI_TEXT_ASSIST_MODEL_OPTIONS,
     AI_TEXT_ASSIST_SETTING_NAME,
@@ -121,6 +124,8 @@ const ApiManagement = () => {
     const [textImproverModel, setTextImproverModel] = useState(DEFAULT_AI_TEXT_ASSIST_SETTINGS.model);
     const queryClient = useQueryClient();
     const { getAppSetting, setAppSetting, isAuthenticated: isGraphReady } = useMicrosoftGraph();
+    // With the AI gateway on, the key lives only on the server; this shows whether it is set up.
+    const aiStatus = useAiStatus();
     // The Gemini key lives in the SharePoint InternalAppSettings list, not Supabase.
     const [savedApiKey, setSavedApiKey] = useState('');
     const [isKeyLoading, setIsKeyLoading] = useState(true);
@@ -168,7 +173,7 @@ const ApiManagement = () => {
         const loadKey = async () => {
             setIsKeyLoading(true);
             const [value, assistRaw] = await Promise.all([
-                getAppSetting(GEMINI_API_KEY_SETTING_NAME),
+                USE_AI_GATEWAY ? Promise.resolve(null) : getAppSetting(GEMINI_API_KEY_SETTING_NAME),
                 getAppSetting(AI_TEXT_ASSIST_SETTING_NAME),
             ]);
             if (cancelled) return;
@@ -203,7 +208,8 @@ const ApiManagement = () => {
 
         try {
             // Gemini key goes to SharePoint (InternalAppSettings) so every AI feature picks it up.
-            if (apiKey.trim() !== savedApiKey) {
+            // With the AI gateway on, the key is a server setting and is not edited here.
+            if (!USE_AI_GATEWAY && apiKey.trim() !== savedApiKey) {
                 const result = await setAppSetting(GEMINI_API_KEY_SETTING_NAME, apiKey.trim());
                 if (!result.success) {
                     console.error('[ApiManagement] Gemini key save failed:', result.error);
@@ -241,17 +247,20 @@ const ApiManagement = () => {
     };
 
     /**
-     * Tests the key against the models the intranet actually uses:
-     * the Improve-with-AI model chosen above and GEMINI_CHAT_MODEL (chat assistants).
-     * Shows Google's own error message so a bad key, a retired model or a
-     * restricted key can be told apart. A 503 or 429 means Google accepted the
-     * key but the model is overloaded or out of quota, so it is reported as a
-     * warning rather than a key failure.
+     * Tests the models the intranet actually uses: the Improve-with-AI model
+     * chosen above and GEMINI_CHAT_MODEL (chat assistants).
+     * - Gateway on: through /api/ai with the admin's own sign-in, so it tests the
+     *   server's key and the sign-in check together.
+     * - Gateway off: straight to Google with the key typed above.
+     * Shows the service's own error message so a bad key, a retired model or a
+     * restricted key can be told apart. A 429, or a 503 meaning "overloaded",
+     * means the key was accepted but the model is busy or out of quota, so it is
+     * reported as a warning rather than a key failure.
      */
     const handleTestGenAI = async () => {
         setIsTestingGenAI(true);
         const key = apiKey.trim();
-        if (!key) {
+        if (!USE_AI_GATEWAY && !key) {
             toast.error("Enter an API key first.");
             setIsTestingGenAI(false);
             return;
@@ -259,9 +268,26 @@ const ApiManagement = () => {
 
         const modelsToTest = Array.from(new Set([textImproverModel, GEMINI_CHAT_MODEL]));
         const testBody = {
-            contents: [{ parts: [{ text: "Respond with exactly: Connection OK" }] }],
+            contents: [{ role: 'user', parts: [{ text: "Respond with exactly: Connection OK" }] }],
             generationConfig: { maxOutputTokens: 16, temperature: 0 },
         };
+        const callModel = (model: string): Promise<Response> => USE_AI_GATEWAY
+            ? requestAiContent({
+                feature: model === textImproverModel ? 'writing' : 'ai-hub',
+                body: testBody,
+                model,
+                // Only the named model may answer, so each one is really tested.
+                fallbackModels: [],
+            }, true)
+            : fetch(
+                `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,
+                {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(testBody),
+                }
+            );
+        const subject = USE_AI_GATEWAY ? 'Secure AI service' : 'Gemini key';
 
         const results: string[] = [];
         let allOk = true;
@@ -269,19 +295,14 @@ const ApiManagement = () => {
 
         for (const model of modelsToTest) {
             try {
-                const res = await fetch(
-                    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,
-                    {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(testBody),
-                    }
-                );
+                const res = await callModel(model);
                 const data = await res.json().catch(() => ({}));
                 if (!res.ok) {
                     allOk = false;
                     const reason = data?.error?.message || res.statusText || 'Unknown error';
-                    if (res.status === 503 || res.status === 429) {
+                    const gatewayCode = readGatewayErrorCode(data);
+                    const busyStatus = res.status === 429 || (res.status === 503 && (!gatewayCode || gatewayCode === 'unavailable'));
+                    if (busyStatus) {
                         const busy = res.status === 503 ? 'Google is overloaded, try again shortly' : 'quota used up for now';
                         results.push(`${model}: key accepted, but ${busy} (HTTP ${res.status} - ${reason})`);
                     } else {
@@ -310,12 +331,13 @@ const ApiManagement = () => {
         }
 
         if (allOk) {
-            toast.success("Gemini key works", { description: results.join('\n'), duration: 8000 });
+            toast.success(`${subject} works`, { description: results.join('\n'), duration: 8000 });
         } else if (!anyFailed) {
-            toast.warning("Gemini key accepted, model busy", { description: results.join('\n'), duration: 15000 });
+            toast.warning(`${subject} accepted, model busy`, { description: results.join('\n'), duration: 15000 });
         } else {
-            toast.error("Gemini test failed", { description: results.join('\n'), duration: 15000 });
+            toast.error(`${subject} test failed`, { description: results.join('\n'), duration: 15000 });
         }
+        if (USE_AI_GATEWAY) void aiStatus.refresh();
         setIsTestingGenAI(false);
     };
 
@@ -420,7 +442,12 @@ const ApiManagement = () => {
                             <Activity className="h-5 w-5 text-primary" />
                             Generative AI Configuration
                         </CardTitle>
-                        <CardDescription>The Gemini key used by the AI assistants and the Improve with AI button. Models are fixed in code ({GEMINI_CHAT_MODEL} for chat) and chosen below for text improvement.</CardDescription>
+                        <CardDescription>
+                            {USE_AI_GATEWAY
+                                ? 'How the AI assistants and the Improve with AI button reach Google. '
+                                : 'The Gemini key used by the AI assistants and the Improve with AI button. '}
+                            Models are fixed in code ({GEMINI_CHAT_MODEL} for chat) and chosen below for text improvement.
+                        </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <div className="space-y-2">
@@ -429,6 +456,31 @@ const ApiManagement = () => {
                                 Current Provider: Google Gemini
                             </div>
                         </div>
+                        {USE_AI_GATEWAY ? (
+                        <div className="space-y-2">
+                            <Label>API Key</Label>
+                            <div className="flex gap-2">
+                                <div
+                                    className="flex flex-1 items-center gap-2 rounded border px-3 py-2 text-sm"
+                                    role="status"
+                                >
+                                    {!aiStatus.isReady ? (
+                                        <><Loader2 className="h-4 w-4 animate-spin" /> Checking the secure AI service...</>
+                                    ) : aiStatus.isConfigured ? (
+                                        <><CheckCircle className="h-4 w-4 text-green-600" /> Configured on the server</>
+                                    ) : (
+                                        <><XCircle className="h-4 w-4 text-red-600" /> {aiStatus.notReadyMessage}</>
+                                    )}
+                                </div>
+                                <Button variant="outline" onClick={handleTestGenAI} disabled={isTestingGenAI} title="Test the secure AI service with the models the intranet uses">
+                                    {isTestingGenAI ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+                                </Button>
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                                AI requests go through the intranet's secure AI service (<span className="font-mono">/api/ai</span>) with each person's Microsoft sign-in. The Gemini key is the Vercel setting <span className="font-mono">GEMINI_API_KEY</span> and never reaches browsers.
+                            </p>
+                        </div>
+                        ) : (
                         <div className="space-y-2">
                             <Label htmlFor="api_key">API Key</Label>
                             <div className="flex gap-2">
@@ -448,6 +500,7 @@ const ApiManagement = () => {
                                 Stored in the SharePoint list <span className="font-mono">InternalAppSettings</span> (item <span className="font-mono">GeminiAPIKey</span>). Every AI feature in the intranet reads it from there; changes reach users within a few minutes.
                             </p>
                         </div>
+                        )}
                     </CardContent>
                 </Card>
 
@@ -459,7 +512,7 @@ const ApiManagement = () => {
                             Improve with AI
                         </CardTitle>
                         <CardDescription>
-                            The sparkle button on task, ticket, KPI/KRA, project, risk and form fields that fixes grammar or polishes wording. Uses the Gemini key above. Stored in the SharePoint list <span className="font-mono">InternalAppSettings</span> (item <span className="font-mono">AITextAssistSettings</span>).
+                            The sparkle button on task, ticket, KPI/KRA, project, risk and form fields that fixes grammar or polishes wording. Uses the AI connection above. Stored in the SharePoint list <span className="font-mono">InternalAppSettings</span> (item <span className="font-mono">AITextAssistSettings</span>).
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">

@@ -1,14 +1,15 @@
 /**
  * aiTextService
  *
- * Thin wrapper around the Gemini generateContent endpoint for rewriting a
- * single piece of user-typed text (task titles, descriptions, comments...).
- * Deliberately stateless: the caller supplies the API key (see
- * useGeminiApiKey) and an optional AbortSignal.
+ * Rewrites a single piece of user-typed text (task titles, descriptions,
+ * comments...) through requestAiContent, as the "writing" feature: by the AI
+ * gateway when it is on, otherwise straight to Gemini.
+ * Deliberately stateless: the caller supplies `apiKey` from useAiStatus (only
+ * used while the gateway is off) and an optional AbortSignal.
  */
 
 import { GEMINI_LITE_FALLBACK_MODELS, GEMINI_LITE_MODEL } from '@/config/geminiModels';
-import { generateGeminiContent } from '@/services/geminiClient';
+import { readGatewayErrorCode, requestAiContent } from '@/services/aiClient';
 
 export type ImproveMode = 'grammar' | 'polish' | 'title' | 'expand';
 
@@ -16,7 +17,8 @@ export interface ImproveOptions {
   mode: ImproveMode;
   /** Short label for the field, e.g. "task title" or "comment on a task". */
   context?: string;
-  apiKey: string;
+  /** From useAiStatus; only used while the AI gateway is off. */
+  apiKey?: string | null;
   signal?: AbortSignal;
   model?: string;
 }
@@ -32,7 +34,7 @@ export interface ImproveResult {
 
 export class AiTextError extends Error {
   code: 'not-configured' | 'too-short' | 'rate-limited' | 'blocked' | 'empty' | 'network' | 'api';
-  /** HTTP status from the Gemini API, when the error came from a response. */
+  /** HTTP status from the AI service, when the error came from a response. */
   status?: number;
   constructor(code: AiTextError['code'], message: string, status?: number) {
     super(message);
@@ -40,7 +42,7 @@ export class AiTextError extends Error {
     this.code = code;
     this.status = status;
   }
-  /** True when the API rejected the key itself (invalid, revoked or not permitted). */
+  /** True when the key or sign-in was rejected, so the AI status is worth checking again. */
   get isKeyRejected(): boolean {
     return this.status === 400 || this.status === 401 || this.status === 403;
   }
@@ -139,10 +141,6 @@ const parseVariants = (raw: string, original: string): string[] => {
 export const improveText = async (input: string, options: ImproveOptions): Promise<ImproveResult> => {
   const { mode, context, apiKey, signal, model = DEFAULT_IMPROVE_MODEL } = options;
 
-  if (!apiKey || !apiKey.trim()) {
-    throw new AiTextError('not-configured', 'AI is not configured.');
-  }
-
   const original = input.trim();
   if (original.length < MIN_INPUT_CHARS) {
     throw new AiTextError('too-short', 'Type a little more before improving.');
@@ -165,8 +163,10 @@ export const improveText = async (input: string, options: ImproveOptions): Promi
 
   let response: Response;
   try {
-    // Retries Google's temporary 503/429s and falls back to another model if needed.
-    response = await generateGeminiContent({
+    // Retries Google's temporary 503/429s and falls back to another model if needed
+    // (on the server when the gateway is on).
+    response = await requestAiContent({
+      feature: 'writing',
       apiKey,
       model,
       body,
@@ -178,11 +178,18 @@ export const improveText = async (input: string, options: ImproveOptions): Promi
     throw new AiTextError('network', 'Could not reach the AI service. Check your connection and try again.');
   }
 
-  if (response.status === 429 || response.status === 503) {
-    throw new AiTextError('rate-limited', 'AI is busy right now. Try again in a moment.', response.status);
-  }
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
+    // The gateway and this app's own client name their errors; Google's codes are numbers.
+    const gatewayCode = readGatewayErrorCode(errorData);
+    const busy = response.status === 429 || (response.status === 503 && (!gatewayCode || gatewayCode === 'unavailable'));
+    if (busy) {
+      throw new AiTextError('rate-limited', 'AI is busy right now. Try again in a moment.', response.status);
+    }
+    if (gatewayCode && errorData?.error?.message) {
+      const code = gatewayCode === 'not-configured' ? 'not-configured' : 'api';
+      throw new AiTextError(code, errorData.error.message, response.status);
+    }
     const detail = errorData?.error?.message ? ` (${errorData.error.message})` : '';
     throw new AiTextError('api', `AI request failed with status ${response.status}${detail}.`, response.status);
   }

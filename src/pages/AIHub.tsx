@@ -39,11 +39,11 @@ import { useUIRoles } from '@/hooks/useUIRoles';
 import { cn } from '@/lib/utils';
 import { supabase, logger } from '@/lib/supabaseClient';
 import { GEMINI_CHAT_MODEL } from '@/config/geminiModels';
-import { generateGeminiContent } from '@/services/geminiClient';
+import { readAiErrorMessage, requestAiContent } from '@/services/aiClient';
 import { useSupabaseAuth } from '@/hooks/useSupabaseAuth';
 import { useMsal } from '@azure/msal-react';
 import { useMicrosoftGraph, type GraphContextType } from '@/hooks/useMicrosoftGraph';
-import { useGeminiApiKey } from '@/hooks/useGeminiApiKey';
+import { useAiStatus } from '@/hooks/useAiStatus';
 import { v4 as uuidv4 } from 'uuid';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -993,12 +993,15 @@ const AIHub = () => {
   const { user, isLoading: isAuthLoading } = useSupabaseAuth();
   const { accounts, inProgress: msalInProgress } = useMsal();
   const graphContext = useMicrosoftGraph() as GraphContextType;
-  const { apiKey: sharedApiKey, isReady: isSharedKeyReady } = useGeminiApiKey();
+  // Whether AI can be used: the secure gateway's status, or (gateway off) the shared Gemini key.
+  const {
+    apiKey,
+    isReady: isAiStatusReady,
+    isConfigured: isAiConfigured,
+    notReadyMessage: aiNotReadyMessage,
+  } = useAiStatus();
 
-  // The Gemini key is managed on Admin > API & Integrations and read through the shared hook.
-  const apiKey = sharedApiKey || '';
-
-  const isConfigLoading = !isSharedKeyReady;
+  const isConfigLoading = !isAiStatusReady;
   const [modelName, setModelName] = useState<string>(GEMINI_CHAT_MODEL);
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -1120,7 +1123,7 @@ const AIHub = () => {
 
   // Handle auto-start search from query parameters
   useEffect(() => {
-    if (isAuthLoading || msalInProgress !== 'none' || isConfigLoading || isInitialSearchHandled || !apiKey) {
+    if (isAuthLoading || msalInProgress !== 'none' || isConfigLoading || isInitialSearchHandled || !isAiConfigured) {
       return;
     }
 
@@ -1154,7 +1157,7 @@ const AIHub = () => {
     } else {
       setIsInitialSearchHandled(true);
     }
-  }, [searchParams, isAuthLoading, msalInProgress, isConfigLoading, apiKey, isInitialSearchHandled, aiModes, setSearchParams]);
+  }, [searchParams, isAuthLoading, msalInProgress, isConfigLoading, isAiConfigured, isInitialSearchHandled, aiModes, setSearchParams]);
 
   const handleStopGeneration = (e?: React.MouseEvent | React.FormEvent) => {
     e?.preventDefault();
@@ -1244,14 +1247,11 @@ const AIHub = () => {
       return;
     }
 
-    // Prioritize environment variable, then settings state
-    const effectiveApiKey = apiKey;
-
-    if (!effectiveApiKey) {
+    if (!isAiConfigured) {
       const aiErrorMessage: ChatMessage = {
         id: uuidv4(),
         sender: 'ai',
-        text: 'AI is not configured. Please add VITE_GEMINI_API_KEY to your .env file or configure it in settings.',
+        text: aiNotReadyMessage,
         isTyping: false,
         timestamp: new Date(),
       };
@@ -1267,7 +1267,7 @@ const AIHub = () => {
     const previousMessages = chatMessages
       .filter((msg, index) => index !== 0) // Skip initial greeting
       .filter(msg => msg.sender === 'user' || (msg.sender === 'ai' && !msg.isTyping))
-      .filter(msg => !msg.text.startsWith('Error:') && !msg.text.startsWith('AI is not configured')) // Filter error/system messages
+      .filter(msg => !msg.text.startsWith('Error:') && !msg.text.startsWith('AI is not configured') && msg.text !== aiNotReadyMessage) // Filter error/system messages
       .map(msg => ({
         role: msg.sender === 'user' ? 'user' : 'model',
         parts: [{ text: msg.fullText || msg.text }],
@@ -1327,17 +1327,18 @@ const AIHub = () => {
       const controller = new AbortController();
       abortControllerRef.current = controller;
 
-      // Retries Google's temporary 503/429s and falls back to another model if needed.
-      const response = await generateGeminiContent({
-        apiKey: effectiveApiKey,
+      // Retries Google's temporary 503/429s and falls back to another model if needed
+      // (on the server when the AI gateway is on).
+      const response = await requestAiContent({
+        feature: 'ai-hub',
+        apiKey,
         model: targetModel,
         body: requestBody,
         signal: controller.signal,
       });
 
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(`Gemini API request failed: ${response.status} ${response.statusText} - ${errorData.error?.message || ''}`);
+        throw new Error(await readAiErrorMessage(response));
       }
 
       const responseData = await response.json();
@@ -1623,8 +1624,8 @@ const AIHub = () => {
   };
 
   const handleLibraryQuestionSelect = (question: string, mode?: string) => {
-    if (!apiKey) {
-      alert("AI is not configured. Please contact an admin.");
+    if (!isAiConfigured) {
+      alert(aiNotReadyMessage);
       return;
     }
     // Automatically set mode for this library, default to CDA if not provided
@@ -1933,7 +1934,7 @@ const AIHub = () => {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className={cn("flex-1", isFullScreenInstance && "bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 focus:ring-intranet-primary focus:border-intranet-primary h-12 text-base")}
-              disabled={(isSendingChatMessage || isAiTyping) || uiIsActuallyLoading || !apiKey}
+              disabled={(isSendingChatMessage || isAiTyping) || uiIsActuallyLoading || !isAiConfigured}
             />
             <Button
               type="submit"
@@ -1943,14 +1944,14 @@ const AIHub = () => {
                   : "bg-intranet-primary hover:bg-intranet-secondary",
                 isFullScreenInstance && "h-12 w-12 rounded-full p-0"
               )}
-              disabled={(!query.trim() && !isSendingChatMessage && !isAiTyping) || uiIsActuallyLoading || !apiKey}
+              disabled={(!query.trim() && !isSendingChatMessage && !isAiTyping) || uiIsActuallyLoading || !isAiConfigured}
             >
               {(isSendingChatMessage || isAiTyping) ? <Square className="h-4 w-4 fill-current" /> : <Send size={isFullScreenInstance ? 20 : 18} />}
             </Button>
           </form>
-          {!apiKey && !uiIsActuallyLoading && !isFullScreenInstance && (
+          {!isAiConfigured && !uiIsActuallyLoading && !isFullScreenInstance && (
             <p className="text-xs text-red-500 mt-2">
-              AI Assistant is not fully configured. Admins: please set API Key in the 'AI Configuration' section.
+              {aiNotReadyMessage}
             </p>
           )}
         </CardContent>
@@ -2126,16 +2127,16 @@ const AIHub = () => {
                         <CardHeader className="px-0 pt-0">
                           <CardTitle className="text-sm">AI Configuration</CardTitle>
                           <CardDescription className="text-[10px] text-muted-foreground">
-                            The Gemini API key and model settings are managed centrally on the Admin page.
+                            AI settings are managed centrally on the Admin page.
                           </CardDescription>
                         </CardHeader>
                         <CardContent className="px-0 space-y-2">
                           <p className="text-xs text-muted-foreground">
                             {isConfigLoading
                               ? 'Checking AI configuration...'
-                              : apiKey
+                              : isAiConfigured
                                 ? 'AI is configured and ready.'
-                                : 'AI is not configured yet. Add the key on the Admin page.'}
+                                : aiNotReadyMessage}
                           </p>
                           {isSystemAdmin && (
                             <Button asChild variant="outline" size="sm" className="h-8 text-xs">
