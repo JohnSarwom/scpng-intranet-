@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Date** | 2026-12-08 |
-| **Status** | Live on production (2026-12-08). Email to the IT Unit waits for its address. |
+| **Status** | Live on production (2026-12-08). Email to the IT Unit's shared mailbox on since 2026-12-09. |
 | **Programme step** | None |
 | **Branch / PR / commits** | `fix/it-request-form`, PR #31, merge commit 3bf8638; record update on `docs/it-request-record-live` |
 | **Decisions used** | Owner, 2026-12-08: new requests are emailed to a shared IT mailbox; the address is a build setting, supplied later. |
@@ -89,7 +89,7 @@ Done on production on 2026-12-08 by an IT officer account that owns the site, af
 
 ## Follow-ups and open items
 
-- **IT Unit email address.** The owner chose a shared IT mailbox and will supply the address later. Add it as `VITE_IT_REQUEST_NOTIFY_EMAIL` in the Vercel project's environment variables and redeploy; until then nobody is emailed about new requests.
+- **IT Unit email address.** Done 2026-12-09: the shared automation mailbox is set as `VITE_IT_REQUEST_NOTIFY_EMAIL` (Production only) and production was redeployed. The live script carries the address; no test request has been sent yet to confirm one arrives. See the [Phase 0 record](2026-12-09-ai-gateway-phase0-setup.md).
 - The requester is not emailed when the IT Unit changes the status (they see it under My Applications).
 - On narrow screens (phones), the site-wide floating **Feedback** button sits over the form's **Submit** button, so the click goes to Feedback. This is not caused by this change and affects every form; fix separately.
 
@@ -103,3 +103,4 @@ Revert the commit(s) on `fix/it-request-form` (or the merge commit). The new lis
 - 2026-12-08: owner chose a shared IT mailbox for new-request emails (address to follow); email step added.
 - 2026-12-08: PR #31 merged to `main` (3bf8638); Vercel production deploy succeeded.
 - 2026-12-08: `IT_Request_Access_List` created on production, its permissions set, and one test request sent, checked and recycled. Status: live.
+- 2026-12-09: notify address set in Vercel (Production) and production redeployed; emails on.

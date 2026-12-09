@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Date** | 2026-12-09 |
-| **Status** | Live on production (2026-12-09), answering "not set up" until Phase 0; not used by the intranet yet |
+| **Status** | Live on production (2026-12-09) and set up since Phase 0 the same day ([record](2026-12-09-ai-gateway-phase0-setup.md)); not used by the intranet until the switch is on |
 | **Programme step** | [AI server gateway plan](../architecture/2026-12-09-ai-server-gateway-plan.md), Phase 1 |
 | **Branch / PR / commits** | `feat/ai-gateway-phase1` (from `main` at 3c495a0), PR #37, commits 48d2dbb and e2b8b97, merge commit 8b31554 |
 | **Decisions used** | Owner, 2026-12-09: proceed with the plan's recommendations: D1 dedicated `AI.Access` sign-in scope, D2 Vercel function in this repository, D3 size caps and logging first, D4 Groq only if PR #23 merges, D5 build to PR #23's contract. |
@@ -73,3 +73,4 @@ Revert the commit on `feat/ai-gateway-phase1`, or its merge commit. Nothing call
 - 2026-12-09: Phase 1 built and record written on branch `feat/ai-gateway-phase1`.
 - 2026-12-09: pushed; PR #37 opened.
 - 2026-12-09: PR #37 merged to `main` (8b31554); Vercel production deploy succeeded; `/api/ai` checked on the live site. Status: live, not set up.
+- 2026-12-09: Phase 0 done (Entra scope, Vercel settings, new key); a signed-in test request answered. Status: live, set up.
