@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Date** | 2026-12-09 |
-| **Status** | Recommendations D1 to D5 accepted by the owner on 2026-12-09. Phase 1 built on branch `feat/ai-gateway-phase1` ([record](../changes/2026-12-09-ai-gateway-phase1.md), [module doc](../modules/ai-gateway.md)). Phase 0 (Entra, Vercel, new key) is with the owner/IT. |
+| **Status** | Recommendations D1 to D5 accepted by the owner on 2026-12-09. Phase 1 live on production since 2026-12-09 (PR #37), answering "not set up" until Phase 0 is done ([record](../changes/2026-12-09-ai-gateway-phase1.md), [module doc](../modules/ai-gateway.md)). Phase 0 (Entra, Vercel, new key) is with the owner/IT. |
 | **Replaces** | The "quick fix" of giving all staff Read on `InternalAppSettings` |
 | **Related** | [2026-12-08 AI settings move](../changes/2026-12-08-ai-settings-to-sharepoint.md), PR #23 (`feat/workflow-studio`, open: shared AI routing with gateway support) |
 
