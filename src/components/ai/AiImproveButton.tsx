@@ -5,7 +5,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ToastAction } from '@/components/ui/toast';
 import { toast } from '@/components/ui/use-toast';
 import { cn } from '@/lib/utils';
-import { useGeminiApiKey } from '@/hooks/useGeminiApiKey';
+import { useAiStatus } from '@/hooks/useAiStatus';
 import { useAiTextAssistSettings } from '@/hooks/useAiTextAssistSettings';
 import {
   improveText,
@@ -64,7 +64,7 @@ export const AiImproveButton: React.FC<AiImproveButtonProps> = ({
   className,
   container,
 }) => {
-  const { apiKey, isConfigured, refresh: refreshApiKey } = useGeminiApiKey();
+  const { apiKey, isConfigured, refresh: refreshAiStatus } = useAiStatus();
   const { settings } = useAiTextAssistSettings();
   const [open, setOpen] = useState(false);
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
@@ -84,7 +84,7 @@ export const AiImproveButton: React.FC<AiImproveButtonProps> = ({
 
   const run = useCallback(
     async (selected: ImproveMode) => {
-      if (!apiKey) return;
+      if (!isConfigured) return;
       cancel();
       const controller = new AbortController();
       abortRef.current = controller;
@@ -104,14 +104,14 @@ export const AiImproveButton: React.FC<AiImproveButtonProps> = ({
         if ((err instanceof Error && err.name === 'AbortError') || controller.signal.aborted) return;
         const message =
           err instanceof AiTextError ? err.message : 'Something went wrong while improving the text.';
-        // A rejected key usually means it was rotated in SharePoint; re-read it for the next attempt.
-        if (err instanceof AiTextError && err.isKeyRejected) void refreshApiKey();
+        // A rejected key or sign-in: check the AI status again before the next attempt.
+        if (err instanceof AiTextError && err.isKeyRejected) void refreshAiStatus();
         setPhase({ kind: 'error', mode: selected, message });
       } finally {
         if (abortRef.current === controller) abortRef.current = null;
       }
     },
-    [apiKey, cancel, context, refreshApiKey, settings.model, value]
+    [apiKey, cancel, context, isConfigured, refreshAiStatus, settings.model, value]
   );
 
   /**

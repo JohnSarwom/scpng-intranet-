@@ -16,9 +16,9 @@ import {
 import { Bot, ChevronDown, ChevronUp, Zap, TrendingUp, AlertTriangle, BarChart3, Trash2, Maximize, Minimize, Database, Briefcase } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { logger } from '@/lib/supabaseClient';
-import { useGeminiApiKey } from '@/hooks/useGeminiApiKey';
+import { useAiStatus } from '@/hooks/useAiStatus';
 import { GEMINI_CHAT_MODEL } from '@/config/geminiModels';
-import { generateGeminiContent } from '@/services/geminiClient';
+import { readAiErrorMessage, requestAiContent } from '@/services/aiClient';
 import { DIVISION_QUICK_QUESTIONS, DIVISION_QUESTION_LIBRARY } from './divisionQuestions';
 import { cn } from '@/lib/utils';
 import {
@@ -87,7 +87,7 @@ const DivisionAIChat: React.FC<DivisionAIChatProps> = ({ data }) => {
     const [isClearChatDialogOpen, setIsClearChatDialogOpen] = useState(false);
     const [dataSourceFilter, setDataSourceFilter] = useState<DataSourceFilter>('all');
 
-    const { apiKey, isReady: isKeyReady } = useGeminiApiKey();
+    const { apiKey, isReady: isKeyReady, isConfigured: isAiConfigured, notReadyMessage: aiNotReadyMessage } = useAiStatus();
     const isConfigLoading = !isKeyReady;
     const modelName = GEMINI_CHAT_MODEL;
     const archivedEvidence = useArchivedStrategyAI({
@@ -254,14 +254,13 @@ const DivisionAIChat: React.FC<DivisionAIChatProps> = ({ data }) => {
             return;
         }
 
-        const effectiveApiKey = apiKey;
-        if (!effectiveApiKey) {
+        if (!isAiConfigured) {
             setChatMessages((prev) => [
                 ...prev,
                 {
                     id: uuidv4(),
                     sender: 'ai',
-                    text: 'AI is not configured. Please add VITE_GEMINI_API_KEY to your .env file or configure it in settings.',
+                    text: aiNotReadyMessage,
                     isTyping: false,
                     timestamp: new Date(),
                 },
@@ -300,18 +299,16 @@ const DivisionAIChat: React.FC<DivisionAIChatProps> = ({ data }) => {
             const controller = new AbortController();
             abortControllerRef.current = controller;
 
-            const response = await generateGeminiContent({
-                apiKey: effectiveApiKey,
+            const response = await requestAiContent({
+                feature: 'division',
+                apiKey,
                 model: modelName,
                 body: { contents: conversationHistory },
                 signal: controller.signal,
             });
 
             if (!response.ok) {
-                const errorData = await response.json().catch(() => ({}));
-                throw new Error(
-                    `Gemini API request failed: ${response.status} ${response.statusText} - ${errorData.error?.message || ''}`
-                );
+                throw new Error(await readAiErrorMessage(response));
             }
 
             const responseData = await response.json();

@@ -20,10 +20,24 @@ export const AI_FEATURES = ['ai-hub', 'strategy', 'division', 'regulatory', 'ana
 export type AiFeature = (typeof AI_FEATURES)[number];
 export const isAiFeature = (value: unknown): value is AiFeature => AI_FEATURES.includes(value as AiFeature);
 
-/** Largest request body read at all (bytes). */
-export const MAX_REQUEST_BYTES = 256 * 1024;
-/** Text budget for the instructions and conversation, as in the browser's own policy. */
-export const AI_INPUT_CHAR_BUDGET = 32_000;
+/** Largest request body read at all (bytes). Vercel itself refuses bodies over 4.5 MB. */
+export const MAX_REQUEST_BYTES = 4 * 1024 * 1024;
+/**
+ * Text budget for the instructions and conversation, per feature (owner, 2026-12-09).
+ * - The AI Hub's Act modes send whole Acts as instructions: the Capital Market Act
+ *   alone is about 0.8 million characters and all four Acts about 1.3 million,
+ *   plus up to 20 earlier messages.
+ * - The analysis chats send their evidence with every question.
+ * - Improve with AI sends at most 4,000 characters of field text and its rules.
+ */
+export const AI_INPUT_CHAR_BUDGETS: Readonly<Record<AiFeature, number>> = {
+  'ai-hub': 2_000_000,
+  strategy: 2_000_000,
+  division: 2_000_000,
+  regulatory: 2_000_000,
+  analytics: 2_000_000,
+  writing: 32_000,
+};
 /** Longest answer the gateway asks Google for (AI Hub uses up to 8192). */
 export const MAX_OUTPUT_TOKENS = 8192;
 
@@ -144,7 +158,7 @@ export const parseGatewayRequest = (raw: unknown): GatewayRequest => {
   const system_instruction = rawSystem === undefined ? undefined : { parts: readParts(record(rawSystem).parts) };
 
   const textSize = JSON.stringify(contents).length + (system_instruction ? JSON.stringify(system_instruction).length : 0);
-  if (textSize > AI_INPUT_CHAR_BUDGET) {
+  if (textSize > AI_INPUT_CHAR_BUDGETS[feature]) {
     throw new RequestRuleError(
       'The question and its evidence are too long for the AI service. Ask a shorter question or select less evidence.',
       413,

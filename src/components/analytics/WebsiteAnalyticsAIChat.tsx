@@ -16,9 +16,9 @@ import {
 import { Bot, ChevronDown, ChevronUp, Zap, Trash2, Maximize, Minimize, Database, Eye, Users, Globe, BarChart3 } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { logger } from '@/lib/supabaseClient';
-import { useGeminiApiKey } from '@/hooks/useGeminiApiKey';
+import { useAiStatus } from '@/hooks/useAiStatus';
 import { GEMINI_CHAT_MODEL } from '@/config/geminiModels';
-import { generateGeminiContent } from '@/services/geminiClient';
+import { readAiErrorMessage, requestAiContent } from '@/services/aiClient';
 import { ANALYTICS_QUICK_QUESTIONS, OVERVIEW_QUICK_QUESTIONS, ANALYTICS_QUESTION_LIBRARY } from './analyticsQuestions';
 import { cn } from '@/lib/utils';
 import {
@@ -157,7 +157,7 @@ const WebsiteAnalyticsAIChat: React.FC<WebsiteAnalyticsAIChatProps> = ({ data, t
     const [isClearChatDialogOpen, setIsClearChatDialogOpen] = useState(false);
     const [dataSourceFilter, setDataSourceFilter] = useState<DataSourceFilter>('all');
 
-    const { apiKey, isReady: isKeyReady } = useGeminiApiKey();
+    const { apiKey, isReady: isKeyReady, isConfigured: isAiConfigured, notReadyMessage: aiNotReadyMessage } = useAiStatus();
     const isConfigLoading = !isKeyReady;
     const modelName = GEMINI_CHAT_MODEL;
 
@@ -395,14 +395,13 @@ const WebsiteAnalyticsAIChat: React.FC<WebsiteAnalyticsAIChatProps> = ({ data, t
         setQuery('');
         setIsSending(true);
 
-        const effectiveApiKey = apiKey;
-        if (!effectiveApiKey) {
+        if (!isAiConfigured) {
             setChatMessages((prev) => [
                 ...prev,
                 {
                     id: uuidv4(),
                     sender: 'ai',
-                    text: 'AI is not configured. Please add VITE_GEMINI_API_KEY to your .env file or configure it in settings.',
+                    text: aiNotReadyMessage,
                     isTyping: false,
                     timestamp: new Date(),
                 },
@@ -443,18 +442,16 @@ const WebsiteAnalyticsAIChat: React.FC<WebsiteAnalyticsAIChatProps> = ({ data, t
             const controller = new AbortController();
             abortControllerRef.current = controller;
 
-            const response = await generateGeminiContent({
-                apiKey: effectiveApiKey,
+            const response = await requestAiContent({
+                feature: 'analytics',
+                apiKey,
                 model: modelName,
                 body: { contents: conversationHistory },
                 signal: controller.signal,
             });
 
             if (!response.ok) {
-                const errorData = await response.json().catch(() => ({}));
-                throw new Error(
-                    `Gemini API request failed: ${response.status} ${response.statusText} - ${errorData.error?.message || ''}`
-                );
+                throw new Error(await readAiErrorMessage(response));
             }
 
             const responseData = await response.json();
