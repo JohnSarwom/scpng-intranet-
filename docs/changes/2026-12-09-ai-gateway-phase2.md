@@ -26,13 +26,14 @@ Once the switch is on (after Phase 0), staff who could not use AI before can, an
 |---|---|
 | `src/config/aiConnection.ts` (new) | The switch: on only when both `VITE_AI_GATEWAY_URL` and `VITE_AI_GATEWAY_SCOPE` are set. Reads only those two values (passing `import.meta.env` whole would copy every `VITE_` value into the bundle). |
 | `src/services/aiClient.ts` (new) | `requestAiContent`, the one call every feature makes: gateway on, to `/api/ai`; gateway off, to Google as before. `readAiErrorMessage` shows the gateway's plain messages and keeps the old form for Google's own errors. |
-| `src/services/aiGatewayClient.ts` (new) | Gateway client and status check. Same request shape as PR #23's client. Sign-in, timeout (65 s), network and non-JSON failures come back as error Responses with plain messages; only a cancel throws. A cancel during sign-in stops the request. |
+| `src/services/aiGatewayClient.ts` (new) | Gateway client and status check. Same request shape as PR #23's client. Sign-in, timeout (290 s), network and non-JSON failures come back as error Responses with plain messages; only a cancel throws. A cancel during sign-in stops the request. |
 | `src/services/aiGatewayAuth.ts` (new) | `AI.Access` token from MSAL: silent first, popup only for requests the person started. An unknown scope (Entra not set up) gets its own message. |
 | `src/hooks/useAiStatus.ts` (new) | Whether AI can be used, with a plain reason. Gateway on: asks `GET /api/ai`. Gateway off: the SharePoint key, as before. |
 | `src/hooks/useGeminiApiKey.ts` | Takes `{ enabled }`; `useAiStatus` turns it off while the gateway is on, so the key is not read. |
 | AI Hub, Strategy, Division, Regulatory and Website analytics chats; `aiTextService.ts` and `AiImproveButton.tsx` | Use `useAiStatus` and `requestAiContent` with their feature name instead of reading the key and calling Google. Error messages come from `readAiErrorMessage`. Improve with AI tells "Google busy" apart from "not set up". |
 | `src/components/admin/ApiManagement.tsx` | Gateway on: the key box becomes a status line; the test goes through `/api/ai` with the admin's sign-in, one model at a time with no fallback; the key is neither read nor saved. Gateway off: unchanged. |
 | `src/modules/licensing/hooks/useAiFeatures.ts` (deleted) and its export | Unused; it called Groq from the browser. |
+| `vercel.json`, `api/_lib/aiGateway.ts` | Time limits raised because Google took up to 91 s to answer on 2026-12-09. Fluid compute is turned on (`"fluid": true`), so the function may run 300 s (`maxDuration`, the Hobby maximum per Vercel's docs). The server stops waiting for Google at 280 s (was 55 s) and the browser at 290 s (was 65 s). |
 | `api/_lib/requestRules.ts` | Body limit 256 KB → 4 MB. Text budget per feature: 2,000,000 characters for the chats and AI Hub, 32,000 for `writing`. |
 | Tests | `src/services/aiGatewayClient.test.ts` (12) and `aiGatewayAuth.test.ts` (4), new; `api/_lib/requestRules.test.ts` updated (a whole-Acts request is accepted; each budget is enforced). |
 | `.env.example` | The two switch settings, commented out. |
@@ -64,7 +65,7 @@ None. To turn the switch on later (after Phase 0), set in Vercel `VITE_AI_GATEWA
 
 ## Follow-ups and open items
 
-- **Answer time (Phase 3 risk).** On 2026-12-09 Google took 49 to 91 s to answer. The gateway gives up at 55 s and Vercel at 60 s (`maxDuration`), while the direct path waits as long as it takes. Before turning the switch on, check the Vercel plan's longest allowed duration and raise `maxDuration`, the server's 55 s and the browser's 65 s together if possible.
+- **Answer time.** On 2026-12-09 Google took 49 to 91 s to answer, so the limits were raised to 300 s (Vercel), 280 s (server) and 290 s (browser). The project's plan could not be read through the Vercel connector (no access to the team), so the limits follow Vercel's documented Hobby maximum with Fluid compute. The pull request's preview deployment shows whether Vercel accepts them. A slower answer than 280 s would still fail through the gateway, where the direct path would keep waiting. Fluid compute also changes how Vercel bills the function (active CPU time); with one small function this should stay within the free allowance, but it has not been measured.
 - **Improve with AI settings.** These are still read from `InternalAppSettings`. Staff who cannot read the list get the defaults (on, Flash-Lite), so if an admin turns the button off, those staff still see it. Fix by serving the settings from the gateway's `GET`, as the plan suggests for Phase 4.
 - Phase 0 (owner/IT), then Phase 3 tests, then Phase 4 (remove the direct path and the SharePoint key, retire the old key).
 - `groq-sdk` was only used by the deleted licensing hook. The dependency can be removed separately.

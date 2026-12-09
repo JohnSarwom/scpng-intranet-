@@ -119,7 +119,7 @@ Google Gemini  (Groq optional as fallback)
 | Risk | Handling |
 |---|---|
 | Entra admin consent is not available | Fall back to D1's alternative (Graph `/me` check) for Phase 1 only. Tokens are never logged or stored, and the dedicated scope comes in later. |
-| Vercel time limit cuts off long chat answers | Set `maxDuration`. The client already caps waiting at 65 s, and the server caps answer length. |
+| Vercel time limit cuts off long chat answers | Set `maxDuration`, and cap answer length on the server. 2026-12-09: Google took up to 91 s, so Fluid compute is on and the limits are 300 s (Vercel), 280 s (server) and 290 s (browser). |
 | Gateway outage takes AI down for everyone | Plain-language error ("The secure AI service could not be reached"). Phase 2's switch can restore the direct path until Phase 4. |
 | Misuse by a signed-in user | Size and output caps, tenant-only tokens, logs of who used what. Add a per-person limit (D3) if needed. |
 | Privacy: staff text passes through the server | The server forwards it to Google as the browser does today; it is not stored or logged. |

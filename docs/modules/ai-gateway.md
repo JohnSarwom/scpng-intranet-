@@ -51,7 +51,7 @@ It matches the browser client on PR #23 (`src/services/aiGatewayClient.ts`, `use
 | 413 `request-too-large` | Over the size limits |
 | 429 `rate-limit` | Google quota reached |
 | 503 `not-configured`, `provider-credentials`, `model-unavailable`, `unavailable`, `provider-unavailable` | Settings missing, key rejected, model unavailable, Google overloaded, or a non-Gemini provider required without fallback |
-| 502 / 504 `network` / `timeout` | Google unreachable, or no answer within 55 s |
+| 502 / 504 `network` / `timeout` | Google unreachable, or no answer within 280 s |
 
 Only Gemini is served. A request preferring another provider is answered by Gemini with `X-AI-Fallback: true`, unless it sets `allowFallback: false`.
 
@@ -61,7 +61,7 @@ Only Gemini is served. A request preferring another provider is answered by Gemi
 |---|---|
 | `src/config/aiConnection.ts` | The switch. On only when both `VITE_AI_GATEWAY_URL` and `VITE_AI_GATEWAY_SCOPE` are set. |
 | `src/services/aiClient.ts` | `requestAiContent({ feature, apiKey, body, model, fallbackModels, signal })`: the one call every feature makes. Gateway on: to `/api/ai`. Gateway off: straight to Google with the SharePoint key (`geminiClient.ts`). `readAiErrorMessage` shows the gateway's plain messages as they are. |
-| `src/services/aiGatewayClient.ts` | Sends to the gateway with the token. Every failure (sign-in, timeout after 65 s, network, a non-JSON error page) comes back as a Response in the gateway's error shape. Only a cancel by the person throws. |
+| `src/services/aiGatewayClient.ts` | Sends to the gateway with the token. Every failure (sign-in, timeout after 290 s, network, a non-JSON error page) comes back as a Response in the gateway's error shape. Only a cancel by the person throws. |
 | `src/services/aiGatewayAuth.ts` | Gets the `AI.Access` token from MSAL: silent first. A popup appears only for a request the person started, never for the background status check. |
 | `src/hooks/useAiStatus.ts` | Replaces `useGeminiApiKey` in the features: whether AI can be used, and a plain reason when not. Gateway on: asks `GET /api/ai`; no key is read in the browser. Gateway off: reads the key from SharePoint as before. |
 
@@ -106,7 +106,7 @@ On the intranet's app registration:
 | `api/_lib/geminiProvider.ts` | Gemini call with retry and fallback |
 | `api/_lib/*.test.ts` | 48 tests (run with `npx vitest run api`) |
 | `src/services/aiGatewayClient.test.ts`, `aiGatewayAuth.test.ts` | 16 tests for the browser side, including that its feature list matches the server's |
-| `vercel.json` | `/api/*` excluded from the page rewrite and cache header; `maxDuration` 60 s |
+| `vercel.json` | `/api/*` excluded from the page rewrite and cache header. Fluid compute on, and `maxDuration` 300 s (the Hobby maximum with Fluid compute). The server stops waiting for Google at 280 s and the browser at 290 s, so a plain message always arrives before Vercel ends the function. |
 | `tsconfig.api.json` | Strict type check for `api/` (`npm run typecheck:api`, also in CI) |
 
 Files under `api/_lib` start with an underscore, so Vercel does not publish them as routes.

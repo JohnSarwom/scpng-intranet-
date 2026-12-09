@@ -18,8 +18,11 @@ import { AiSignInError, type AiTokenGetter } from './aiGatewayAuth';
 export const AI_FEATURES = ['ai-hub', 'strategy', 'division', 'regulatory', 'analytics', 'writing'] as const;
 export type AiFeature = (typeof AI_FEATURES)[number];
 
-/** A little longer than the server's own 60 s limit, so its answer arrives first. */
-export const AI_GATEWAY_TIMEOUT_MS = 65_000;
+/**
+ * A little longer than the server's own 280 s limit, so its plain answer arrives first,
+ * and under Vercel's 300 s limit for the function.
+ */
+export const AI_GATEWAY_TIMEOUT_MS = 290_000;
 
 const FORWARDED_HEADERS = ['X-AI-Provider', 'X-AI-Model', 'X-AI-Fallback'];
 
