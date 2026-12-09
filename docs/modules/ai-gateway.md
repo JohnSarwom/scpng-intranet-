@@ -2,10 +2,11 @@
 
 A Vercel function in this repository that makes AI requests on behalf of signed-in staff, so no browser needs an AI key. Plan and phases: [AI server gateway plan](../architecture/2026-12-09-ai-server-gateway-plan.md).
 
-Last updated 2026-12-09 (change records: [Phase 1](../changes/2026-12-09-ai-gateway-phase1.md), [Phase 2](../changes/2026-12-09-ai-gateway-phase2.md)).
+Last updated 2026-12-09 (change records: [Phase 0](../changes/2026-12-09-ai-gateway-phase0-setup.md), [Phase 1](../changes/2026-12-09-ai-gateway-phase1.md), [Phase 2](../changes/2026-12-09-ai-gateway-phase2.md)).
 
 **Status:**
-- **Phase 1 (server):** live on production since 2026-12-09 (PR #37). Until its settings are added, `/api/ai` answers 503 `not-configured`.
+- **Phase 0 (setup):** done 2026-12-09. Entra scope and pre-authorized client, Vercel settings, new Gemini key (Production only for now).
+- **Phase 1 (server):** live on production since 2026-12-09 (PR #37), set up and answering signed-in staff.
 - **Phase 2 (browser):** live on production since 2026-12-09 (PR #39). All six AI features can use the gateway, behind a switch that is **off**: while `VITE_AI_GATEWAY_URL` and `VITE_AI_GATEWAY_SCOPE` are empty, they call Google directly as before.
 
 ## How a request is handled
@@ -93,7 +94,9 @@ Without the tenant and audience, every call answers 503 `not-configured`. Withou
 
 On the intranet's app registration:
 1. Under **Expose an API**, set the Application ID URI (`api://<client id>`) and add the delegated scope `AI.Access` (admins and users can consent).
-2. Grant consent if the tenant does not allow user consent.
+2. Under **Authorized client applications**, add the intranet's own client id for `AI.Access`, so staff are not asked to consent. Do not use "Grant admin consent" for this: it also grants every other permission the app requests.
+
+Done on production 2026-12-09. The tokens are version 1.0 (`aud` = `api://<client id>`, issuer `https://sts.windows.net/<tenant>/`); the gateway accepts both versions.
 
 ## Files
 

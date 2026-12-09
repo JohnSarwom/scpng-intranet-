@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Date** | 2026-12-09 |
-| **Status** | Live on production (2026-12-09) with the switch off: staff still use the direct path. Turning it on waits for Phase 0. |
+| **Status** | Live on production (2026-12-09) with the switch off: staff still use the direct path. Phase 0 done the same day ([record](2026-12-09-ai-gateway-phase0-setup.md)); turning it on waits for the Phase 3 test. |
 | **Programme step** | [AI server gateway plan](../architecture/2026-12-09-ai-server-gateway-plan.md), Phase 2 |
 | **Branch / PR / commits** | `feat/ai-gateway-phase2` (from `docs/ai-gateway-phase1-merged`, which is `main` at 8b31554 plus the PR #38 record update), PR #39, commits 0b8336b and 26e8391 (code), 6fd4803 and adeff24 (code graph), merge commit 6b2baf7 |
 | **Decisions used** | Owner, 2026-12-09: start Phase 2 behind an on/off setting. Owner, 2026-12-09: raise the gateway's size limits per feature so the AI Hub's Act modes and the analysis chats work as today (chosen over moving the Acts onto the server, or keeping the tight limit). |
@@ -83,3 +83,4 @@ With the switch off this changes nothing for users. Once on, clear `VITE_AI_GATE
 - 2026-12-09: committed on the branch (not pushed).
 - 2026-12-09: time limits raised (Fluid compute, 300 s); pushed; PR #39 opened; all checks passed, including the Vercel preview.
 - 2026-12-09: PR #38 merged (35958da), then PR #39 merged to `main` (6b2baf7); Vercel production deploy succeeded; checked on the live site. Status: live, switch off.
+- 2026-12-09: Phase 0 done; the gateway answers signed-in staff. Switch still off.
