@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Date** | 2026-12-09 |
-| **Status** | In review (PR #37); not used by the intranet yet |
+| **Status** | Live on production (2026-12-09), answering "not set up" until Phase 0; not used by the intranet yet |
 | **Programme step** | [AI server gateway plan](../architecture/2026-12-09-ai-server-gateway-plan.md), Phase 1 |
-| **Branch / PR / commits** | `feat/ai-gateway-phase1` (from `main` at 3c495a0), PR #37, commit 48d2dbb |
+| **Branch / PR / commits** | `feat/ai-gateway-phase1` (from `main` at 3c495a0), PR #37, commits 48d2dbb and e2b8b97, merge commit 8b31554 |
 | **Decisions used** | Owner, 2026-12-09: proceed with the plan's recommendations: D1 dedicated `AI.Access` sign-in scope, D2 Vercel function in this repository, D3 size caps and logging first, D4 Groq only if PR #23 merges, D5 build to PR #23's contract. |
 
 ## Why
@@ -46,12 +46,16 @@ None. Still to do (Phase 0, owner/IT):
   - with no settings: 503 `not-configured`;
   - with settings but no token: 401 asking to sign in;
   - with a fake token: 401 "could not be verified".
+- **PR #37:** all checks passed (two offline quality gate runs, which include the new `typecheck:api` step; the Vercel preview build). The preview's `/api/ai` could not be called because preview deployments sit behind Vercel's login.
+- **Live site, after the deploy of PR #37:**
+  - `GET /api/ai` answered 503 with `{"error":{"code":"not-configured",...}}`, JSON and `Cache-Control: no-store`. So Vercel runs the function at that route, and it holds no settings yet.
+  - `DELETE /api/ai` answered 405.
+  - A page route (`/forms/it-request`) still serves the app (200, HTML, the site-wide cache header), and its main script loads. So the narrowed rewrite did not break page loading.
 - **Not checked:**
-  - A real Vercel build and route. That needs a push, which creates a preview deployment.
   - A real Microsoft token, because the `AI.Access` scope does not exist yet.
   - A real call to Gemini through the function, because there is no server key yet.
 
-  All three are Phase 3 checks.
+  Both are Phase 3 checks.
 
 ## Follow-ups and open items
 
@@ -68,3 +72,4 @@ Revert the commit on `feat/ai-gateway-phase1`, or its merge commit. Nothing call
 
 - 2026-12-09: Phase 1 built and record written on branch `feat/ai-gateway-phase1`.
 - 2026-12-09: pushed; PR #37 opened.
+- 2026-12-09: PR #37 merged to `main` (8b31554); Vercel production deploy succeeded; `/api/ai` checked on the live site. Status: live, not set up.

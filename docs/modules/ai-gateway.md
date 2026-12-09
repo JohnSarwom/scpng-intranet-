@@ -4,7 +4,7 @@ A Vercel function in this repository that makes AI requests on behalf of signed-
 
 Last updated 2026-12-09 ([change record](../changes/2026-12-09-ai-gateway-phase1.md)).
 
-**Status:** Phase 1 built: the function and its tests. The intranet does not call it yet; that is Phase 2. It answers only once its settings below are added in Vercel.
+**Status:** Phase 1 live on production since 2026-12-09 (PR #37): the function and its tests. Until its settings are added, `/api/ai` answers 503 `not-configured`. The intranet does not call it yet; that is Phase 2. It answers only once its settings below are added in Vercel.
 
 ## How a request is handled
 
