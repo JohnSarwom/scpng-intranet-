@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Date** | 2026-12-09 |
-| **Status** | In review (PR #39). Switch off: nothing changes for users until it is turned on. |
+| **Status** | Live on production (2026-12-09) with the switch off: staff still use the direct path. Turning it on waits for Phase 0. |
 | **Programme step** | [AI server gateway plan](../architecture/2026-12-09-ai-server-gateway-plan.md), Phase 2 |
-| **Branch / PR / commits** | `feat/ai-gateway-phase2` (from `docs/ai-gateway-phase1-merged`, which is `main` at 8b31554 plus the PR #38 record update), PR #39, commits 0b8336b and 26e8391 (code), 6fd4803 and adeff24 (code graph) |
+| **Branch / PR / commits** | `feat/ai-gateway-phase2` (from `docs/ai-gateway-phase1-merged`, which is `main` at 8b31554 plus the PR #38 record update), PR #39, commits 0b8336b and 26e8391 (code), 6fd4803 and adeff24 (code graph), merge commit 6b2baf7 |
 | **Decisions used** | Owner, 2026-12-09: start Phase 2 behind an on/off setting. Owner, 2026-12-09: raise the gateway's size limits per feature so the AI Hub's Act modes and the analysis chats work as today (chosen over moving the Acts onto the server, or keeping the tight limit). |
 
 ## Why
@@ -57,6 +57,9 @@ None. To turn the switch on later (after Phase 0), set in Vercel `VITE_AI_GATEWA
   - **Switch off:** the AI Hub showed as ready. A short question (Use KB off, so no Act text was sent) went straight to Google with the SharePoint key, as before. It was answered after 91 s.
   - **Switch on**, with the two settings in a temporary `.env.development.local` (deleted afterwards): the AI Hub disabled its chat and showed "The secure AI service is not set up in Microsoft Entra yet. Ask the IT Unit." Microsoft refuses the token with AADSTS500011 because the Application ID URI does not exist yet (Phase 0). No request went to Google.
 - For comparison, the same question on the live site (old code) got a 503 from Google after 49 s and was retrying. Google was slow on 2026-12-09.
+- **Live site, after the deploy of PR #39:**
+  - `GET /api/ai` still answers 503 `not-configured`, with `Cache-Control: no-store`.
+  - The AI Hub opened with its chat box enabled and no "not set up" warning, so the direct path still works with the switch off. No question was sent, because Google was answering slowly that day.
 - **Not checked:**
   - A real answer through the gateway: Phase 0 (Entra scope, server key) is not done. This is Phase 3.
   - That the key is never fetched with the switch on, by watching the network. The browser's network buffer had already dropped the page-load requests. The code turns the key query off (`enabled: !USE_AI_GATEWAY`).
@@ -79,3 +82,4 @@ With the switch off this changes nothing for users. Once on, clear `VITE_AI_GATE
 - 2026-12-09: built on branch `feat/ai-gateway-phase2`; record written.
 - 2026-12-09: committed on the branch (not pushed).
 - 2026-12-09: time limits raised (Fluid compute, 300 s); pushed; PR #39 opened; all checks passed, including the Vercel preview.
+- 2026-12-09: PR #38 merged (35958da), then PR #39 merged to `main` (6b2baf7); Vercel production deploy succeeded; checked on the live site. Status: live, switch off.
