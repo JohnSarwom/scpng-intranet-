@@ -6,7 +6,7 @@ Last updated 2026-12-09 (change records: [Phase 1](../changes/2026-12-09-ai-gate
 
 **Status:**
 - **Phase 1 (server):** live on production since 2026-12-09 (PR #37). Until its settings are added, `/api/ai` answers 503 `not-configured`.
-- **Phase 2 (browser):** built on branch `feat/ai-gateway-phase2`. All six AI features can use the gateway, behind a switch that is **off**: while `VITE_AI_GATEWAY_URL` and `VITE_AI_GATEWAY_SCOPE` are empty, they call Google directly as before.
+- **Phase 2 (browser):** live on production since 2026-12-09 (PR #39). All six AI features can use the gateway, behind a switch that is **off**: while `VITE_AI_GATEWAY_URL` and `VITE_AI_GATEWAY_SCOPE` are empty, they call Google directly as before.
 
 ## How a request is handled
 
