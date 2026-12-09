@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Date** | 2026-12-09 |
-| **Status** | Committed on branch, not pushed. Switch off: nothing changes for users until it is turned on. |
+| **Status** | In review (PR #39). Switch off: nothing changes for users until it is turned on. |
 | **Programme step** | [AI server gateway plan](../architecture/2026-12-09-ai-server-gateway-plan.md), Phase 2 |
-| **Branch / PR / commits** | `feat/ai-gateway-phase2` (from `docs/ai-gateway-phase1-merged`, which is `main` at 8b31554 plus the PR #38 record update); one commit, not pushed |
+| **Branch / PR / commits** | `feat/ai-gateway-phase2` (from `docs/ai-gateway-phase1-merged`, which is `main` at 8b31554 plus the PR #38 record update), PR #39, commits 0b8336b and 26e8391 (code), 6fd4803 and adeff24 (code graph) |
 | **Decisions used** | Owner, 2026-12-09: start Phase 2 behind an on/off setting. Owner, 2026-12-09: raise the gateway's size limits per feature so the AI Hub's Act modes and the analysis chats work as today (chosen over moving the Acts onto the server, or keeping the tight limit). |
 
 ## Why
@@ -65,7 +65,7 @@ None. To turn the switch on later (after Phase 0), set in Vercel `VITE_AI_GATEWA
 
 ## Follow-ups and open items
 
-- **Answer time.** On 2026-12-09 Google took 49 to 91 s to answer, so the limits were raised to 300 s (Vercel), 280 s (server) and 290 s (browser). The project's plan could not be read through the Vercel connector (no access to the team), so the limits follow Vercel's documented Hobby maximum with Fluid compute. The pull request's preview deployment shows whether Vercel accepts them. A slower answer than 280 s would still fail through the gateway, where the direct path would keep waiting. Fluid compute also changes how Vercel bills the function (active CPU time); with one small function this should stay within the free allowance, but it has not been measured.
+- **Answer time.** On 2026-12-09 Google took 49 to 91 s to answer, so the limits were raised to 300 s (Vercel), 280 s (server) and 290 s (browser). The project's plan could not be read through the Vercel connector (no access to the team), so the limits follow Vercel's documented Hobby maximum with Fluid compute. PR #39's preview deployment built and deployed with these settings, so Vercel accepts them. A slower answer than 280 s would still fail through the gateway, where the direct path would keep waiting. Fluid compute also changes how Vercel bills the function (active CPU time); with one small function this should stay within the free allowance, but it has not been measured.
 - **Improve with AI settings.** These are still read from `InternalAppSettings`. Staff who cannot read the list get the defaults (on, Flash-Lite), so if an admin turns the button off, those staff still see it. Fix by serving the settings from the gateway's `GET`, as the plan suggests for Phase 4.
 - Phase 0 (owner/IT), then Phase 3 tests, then Phase 4 (remove the direct path and the SharePoint key, retire the old key).
 - `groq-sdk` was only used by the deleted licensing hook. The dependency can be removed separately.
@@ -78,3 +78,4 @@ With the switch off this changes nothing for users. Once on, clear `VITE_AI_GATE
 
 - 2026-12-09: built on branch `feat/ai-gateway-phase2`; record written.
 - 2026-12-09: committed on the branch (not pushed).
+- 2026-12-09: time limits raised (Fluid compute, 300 s); pushed; PR #39 opened; all checks passed, including the Vercel preview.
